@@ -1,36 +1,52 @@
-{pkgs, ...}: {
-  home.packages = with pkgs; [
-    python3Packages.pip # Python package installer
-    python3Packages.virtualenv # Virtual environment tool
-    python3Packages.setuptools # Package development library
-    python3Packages.black # Code formatter
-    python3Packages.flake8 # Linting tool
-    python3Packages.mypy # Type checking
-    python3Packages.requests # HTTP library for the Weather.py script
-    python3Packages.pwntools # CTF framework and exploit development library (used by REA MCP)
-  ];
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../options/lib.nix {inherit lib;};
+  pythonDevEnable = cfg.bundles.dev.python.enable;
+  reEnable = cfg.bundles.reverseEngineering.enable;
+in {
+  config = lib.mkIf (pythonDevEnable || reEnable) {
+    home.packages = optLib.filterPackages cfg.packages.exclude (
+      lib.optionals pythonDevEnable (with pkgs; [
+        python3Packages.pip
+        python3Packages.virtualenv
+        python3Packages.setuptools
+        python3Packages.black
+        python3Packages.flake8
+        python3Packages.mypy
+        python3Packages.requests
+      ])
+      ++ lib.optional reEnable pkgs.python3Packages.pwntools
+    );
 
-  # Add pip configuration
-  home.file.".config/pip/pip.conf".text = ''
-    [global]
-    user = true
-  '';
+    # Add pip configuration
+    home.file.".config/pip/pip.conf" = lib.mkIf pythonDevEnable {
+      text = ''
+        [global]
+        user = true
+      '';
+    };
 
-  # Set environment variables for Python development
-  home.sessionVariables = {
-    PIP_USER = "1";
+    # Set environment variables for Python development
+    home.sessionVariables = lib.mkIf pythonDevEnable {
+      PIP_USER = "1";
+    };
+
+    # Create a wrapper script for Weather.py to ensure it uses Python with required packages
+    home.file.".local/bin/weather" = lib.mkIf pythonDevEnable {
+      text = ''
+        #!/bin/sh
+        # Use python3 with the correct package path
+        exec ${pkgs.python3.withPackages (p: [p.requests])}/bin/python3 $HOME/.config/waybar/scripts/Weather.py "$@"
+      '';
+      executable = true;
+    };
+
+    # Set Python path in environment
+    home.sessionPath = lib.mkIf pythonDevEnable ["${pkgs.python3}/bin"];
   };
-
-  # Create a wrapper script for Weather.py to ensure it uses Python with required packages
-  home.file.".local/bin/weather" = {
-    text = ''
-      #!/bin/sh
-      # Use python3 with the correct package path
-      exec ${pkgs.python3.withPackages (p: [p.requests])}/bin/python3 $HOME/.config/waybar/scripts/Weather.py "$@"
-    '';
-    executable = true;
-  };
-
-  # Set Python path in environment
-  home.sessionPath = ["${pkgs.python3}/bin"];
 }

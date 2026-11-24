@@ -1,5 +1,5 @@
 {
-  configs,
+  config,
   pkgs,
   ...
 }: {

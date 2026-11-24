@@ -1,5 +1,5 @@
-{host, vars, ...}: let
-  inherit (vars) enableNFS;
+{config, ...}: let
+  enableNFS = config.cestila.services.nfs.enable;
 in {
   services = {
     rpcbind.enable = enableNFS;

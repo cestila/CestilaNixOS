@@ -1,10 +1,10 @@
 {
-  host,
+  config,
   pkgs,
   lib,
-  vars, ...
+  ...
 }: let
-  inherit (vars) pcmanfmEnable;
+  pcmanfmEnable = config.cestila.desktop.fileManager.pcmanfm.enable;
 in {
   environment.systemPackages = lib.optionals pcmanfmEnable (with pkgs; [
     pcmanfm

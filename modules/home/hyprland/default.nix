@@ -1,8 +1,6 @@
-{host, vars, ...}: let
-  inherit (vars) animChoice;
-in {
+{...}: {
   imports = [
-    animChoice
+    ./animations.nix
     ./binds.nix
     ./env.nix
     ./exec-once.nix

@@ -1,34 +1,38 @@
-{profile, ...}: {
-  # Services to start
+{
+  config,
+  profile,
+  ...
+}: let
+  sec = config.cestila.security;
+  pwr = config.cestila.power;
+in {
   services = {
-    upower.enable = true; # noctalia shell battery
-    libinput.enable = true; # Input Handling
-    fstrim.enable = true; # SSD Optimizer
-    gvfs.enable = true; # For Mounting USB & More
+    upower.enable = true;
+    libinput.enable = true;
+    fstrim.enable = true;
+    gvfs.enable = true;
     envfs = {
-      enable = true; # Fuse filesystem for /bin and /usr/bin shebang compatibility
+      enable = true;
       extraFallbackPathCommands = ''
         ln -s /run/current-system/sw/bin/setpriv $out/setpriv
       '';
     };
     power-profiles-daemon.enable = true;
     openssh = {
-      enable = true; # Enable SSH
+      enable = sec.ssh.enable;
+      openFirewall = sec.ssh.openFirewall;
       settings = {
-        PermitRootLogin = "no"; # Prevent root from SSH login
-        PasswordAuthentication = false; # Users must SSH using public key authentication
+        PermitRootLogin = "no";
+        PasswordAuthentication = false;
         KbdInteractiveAuthentication = false;
       };
-      ports = [22];
+      ports = sec.ssh.ports;
     };
-    blueman.enable = true; # Bluetooth Support
+    blueman.enable = true;
     gnome.gnome-keyring.enable = true;
 
     smartd = {
-      enable =
-        if profile == "vm"
-        then false
-        else true;
+      enable = profile != "vm";
       autodetect = true;
     };
     pipewire = {
@@ -37,43 +41,21 @@
       alsa.support32Bit = true;
       pulse.enable = true;
       jack.enable = true;
-      extraConfig.pipewire."92-low-latency" = {
+      extraConfig.pipewire."90-disable-bell" = {
         "context.properties" = {
-          "default.clock.rate" = 48000;
-          "default.clock.quantum" = 256;
-          "default.clock.min-quantum" = 256;
-          "default.clock.max-quantum" = 256;
           "module.x11.bell" = false;
         };
-      };
-      extraConfig.pipewire-pulse."92-low-latency" = {
-        context.modules = [
-          {
-            name = "libpipewire-module-protocol-pulse";
-            args = {
-              pulse.min.req = "256/48000";
-              pulse.default.req = "256/48000";
-              pulse.max.req = "256/48000";
-              pulse.min.quantum = "256/48000";
-              pulse.max.quantum = "256/48000";
-            };
-          }
-        ];
       };
     };
     ollama = {
       enable = false; # On-demand: run manually when needed via 'ollama serve'
     };
 
-    logind = {
-      settings = {
-        Login = {
-          HandleLidSwitch = "ignore";
-          HandleLidSwitchExternalPower = "ignore";
-          HandleLidSwitchDocked = "ignore";
-          IdleAction = "ignore";
-        };
-      };
+    logind.settings.Login = {
+      HandleLidSwitch = pwr.lidSwitch;
+      HandleLidSwitchExternalPower = pwr.lidSwitchExternalPower;
+      HandleLidSwitchDocked = pwr.lidSwitchDocked;
+      IdleAction = pwr.idleAction;
     };
   };
 }

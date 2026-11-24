@@ -1,10 +1,18 @@
 {
   config,
   pkgs,
-}:
-pkgs.writeShellScriptBin "qs-cheatsheets" ''
+  osConfig ? null,
+}: let
+  defaultFlake =
+    if osConfig != null && (osConfig.cestila.identity.flakePath or null) != null
+    then osConfig.cestila.identity.flakePath
+    else "$HOME/workspace/Personales/CestilaNixOS";
+in
+  pkgs.writeShellScriptBin "qs-cheatsheets" ''
     #!/usr/bin/env bash
     set -euo pipefail
+
+    export CHEATSHEETS_DIR="''${CHEATSHEETS_DIR:-''${NH_FLAKE:-${defaultFlake}}/cheatsheets}"
 
     # Configurable defaults via env
     CATEGORY="''${CHEATSHEETS_CATEGORY:-emacs}"
@@ -47,12 +55,17 @@ pkgs.writeShellScriptBin "qs-cheatsheets" ''
       esac
     done
 
+    if [ ! -d "$CHEATSHEETS_DIR" ]; then
+      echo "Cheatsheets directory not found at $CHEATSHEETS_DIR" >&2
+      exit 1
+    fi
+
     # Validate category (dynamically check if directory exists or is "root")
-    if [[ "$CATEGORY" != "root" && ! -d "$HOME/CestilaNixOS/cheatsheets/$CATEGORY" ]]; then
-      echo "Error: Category directory '$CATEGORY' not found in cheatsheets/" >&2
+    if [[ "$CATEGORY" != "root" && ! -d "$CHEATSHEETS_DIR/$CATEGORY" ]]; then
+      echo "Error: Category directory '$CATEGORY' not found in $CHEATSHEETS_DIR" >&2
       echo "Available categories:" >&2
       echo "  root" >&2
-      ls -1 "$HOME/CestilaNixOS/cheatsheets/" | grep -E '^[a-z]' | head -10 >&2
+      ls -1 "$CHEATSHEETS_DIR/" | grep -E '^[a-z]' | head -10 >&2 || true
       exit 1
     fi
 
@@ -129,8 +142,8 @@ pkgs.writeShellScriptBin "qs-cheatsheets" ''
     done
 
     # Then dynamically discover all category directories
-    if [ -d "$HOME/CestilaNixOS/cheatsheets" ]; then
-      for category_dir in "$HOME/CestilaNixOS/cheatsheets"/*/; do
+    if [ -d "$CHEATSHEETS_DIR" ]; then
+      for category_dir in "$CHEATSHEETS_DIR"/*/; do
         if [ -d "$category_dir" ]; then
           category=$(basename "$category_dir")
           for lang in en es; do
@@ -198,6 +211,7 @@ pkgs.writeShellScriptBin "qs-cheatsheets" ''
     ListModel { id: matchesModel }
 
     // File paths
+    property string cheatsheetsDir: "$CHEATSHEETS_DIR"
     property string filesJsonPath: "$files_json"
     property string categoriesJsonPath: "$categories_json"
     property string tmpDir: "$tmpdir"
@@ -266,9 +280,9 @@ pkgs.writeShellScriptBin "qs-cheatsheets" ''
       // Handle root directory files
       var filePath;
       if (selectedCategory === "root") {
-        filePath = "${config.home.homeDirectory}/CestilaNixOS/cheatsheets/" + filename;
+        filePath = win.cheatsheetsDir + "/" + filename;
       } else {
-        filePath = "${config.home.homeDirectory}/CestilaNixOS/cheatsheets/" + selectedCategory + "/" + filename;
+        filePath = win.cheatsheetsDir + "/" + selectedCategory + "/" + filename;
       }
 
       const xhr = new XMLHttpRequest();

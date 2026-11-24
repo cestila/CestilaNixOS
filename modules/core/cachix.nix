@@ -1,7 +1,6 @@
 {lib, ...}: {
   nix.settings = {
     substituters = lib.mkAfter [
-      "https://cache.nixos.org"
       "https://hyprland.cachix.org"
       "https://nix-community.cachix.org"
       "https://cosmic.cachix.org"

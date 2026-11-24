@@ -1,5 +1,5 @@
-{host, vars, ...}: let
-  inherit (vars) amdgpuID nvidiaID;
+{config, ...}: let
+  inherit (config.cestila.hardware) amdgpuBusId nvidiaBusId;
 in {
   imports = [
     ../../modules/drivers
@@ -9,8 +9,8 @@ in {
   # Enable AMD+NVIDIA hybrid drivers (Prime offload with AMD as primary)
   drivers.nvidia-amd-hybrid = {
     enable = true;
-    amdgpuBusId = "${amdgpuID}";
-    nvidiaBusId = "${nvidiaID}";
+    amdgpuBusId = "${amdgpuBusId}";
+    nvidiaBusId = "${nvidiaBusId}";
   };
 
   # Ensure other driver toggles are off for this profile

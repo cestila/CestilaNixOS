@@ -1,9 +1,12 @@
 {
   config,
+  lib,
+  osConfig,
   username,
   ...
 }: {
-  programs.hyprlock = {
+  config = lib.mkIf osConfig.cestila.desktop.hyprland.enable {
+    programs.hyprlock = {
     enable = true;
     settings = {
       general = {
@@ -47,5 +50,6 @@
         }
       ];
     };
+  };
   };
 }

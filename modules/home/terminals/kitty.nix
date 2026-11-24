@@ -2,9 +2,14 @@
   pkgs,
   config,
   lib,
+  osConfig,
   ...
-}: {
-  programs.kitty = {
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
+in {
+  config = lib.mkIf cfg.terminals.kitty.enable {
+    programs.kitty = {
     enable = true;
 
     # Upstream test failures resolved; use default kitty package (>= 0.44).
@@ -206,7 +211,7 @@
   '';
 
   # Wrapper to select a random wallpaper, update the symlink, and launch kitty with kitty-bg.conf
-  home.packages = [
+  home.packages = optLib.filterPackages cfg.packages.exclude [
     (pkgs.writeShellScriptBin "kitty-bg" ''
             #!/usr/bin/env bash
             set -euo pipefail
@@ -282,4 +287,5 @@
             fi
     '')
   ];
+  };
 }

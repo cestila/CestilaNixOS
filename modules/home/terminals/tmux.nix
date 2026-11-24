@@ -1,17 +1,19 @@
 {
   pkgs,
   lib,
+  osConfig,
   ...
 }: {
-  # Auto-install TPM (Tmux Plugin Manager) on activation
-  home.activation.installTpm = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    if [ ! -d ~/.tmux/plugins/tpm ]; then
-      echo "Installing TPM (Tmux Plugin Manager)..."
-      ${pkgs.git}/bin/git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-    fi
-  '';
+  config = lib.mkIf osConfig.cestila.terminals.tmux.enable {
+    # Auto-install TPM (Tmux Plugin Manager) on activation
+    home.activation.installTpm = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      if [ ! -d ~/.tmux/plugins/tpm ]; then
+        echo "Installing TPM (Tmux Plugin Manager)..."
+        ${pkgs.git}/bin/git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+      fi
+    '';
 
-  programs.tmux = {
+    programs.tmux = {
     enable = true;
     mouse = true;
     prefix = "C-a";
@@ -181,5 +183,6 @@
       # Initialize TPM (Must remain at the very end of the file)
       run '~/.tmux/plugins/tpm/tpm'
     '';
+  };
   };
 }

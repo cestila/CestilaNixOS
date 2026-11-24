@@ -1,7 +1,17 @@
-{pkgs}:
-pkgs.writeShellScriptBin "qs-docs" ''
+{
+  pkgs,
+  osConfig ? null,
+}: let
+  defaultFlake =
+    if osConfig != null && (osConfig.cestila.identity.flakePath or null) != null
+    then osConfig.cestila.identity.flakePath
+    else "$HOME/workspace/Personales/CestilaNixOS";
+in
+  pkgs.writeShellScriptBin "qs-docs" ''
     #!/usr/bin/env bash
     set -euo pipefail
+
+    export DOCS_DIR="''${DOCS_DIR:-''${NH_FLAKE:-${defaultFlake}}/docs}"
 
     # Configurable defaults via env
     CATEGORY="''${DOCS_CATEGORY:-AI}"
@@ -44,12 +54,17 @@ pkgs.writeShellScriptBin "qs-docs" ''
       esac
     done
 
+    if [ ! -d "$DOCS_DIR" ]; then
+      echo "Documentation directory not found at $DOCS_DIR" >&2
+      exit 1
+    fi
+
     # Validate category (dynamically check if directory exists or is "root")
-    if [[ "$CATEGORY" != "root" && ! -d "$HOME/ddubsos/docs/$CATEGORY" ]]; then
-      echo "Error: Category directory '$CATEGORY' not found in docs/" >&2
+    if [[ "$CATEGORY" != "root" && ! -d "$DOCS_DIR/$CATEGORY" ]]; then
+      echo "Error: Category directory '$CATEGORY' not found in $DOCS_DIR" >&2
       echo "Available categories:" >&2
       echo "  root" >&2
-      ls -1 "$HOME/ddubsos/docs/" | grep -E '^[a-zA-Z]' | head -10 >&2
+      ls -1 "$DOCS_DIR/" | grep -E '^[a-zA-Z]' | head -10 >&2 || true
       exit 1
     fi
 
@@ -126,8 +141,8 @@ pkgs.writeShellScriptBin "qs-docs" ''
     done
 
     # Then dynamically discover all category directories
-    if [ -d "$HOME/ddubsos/docs" ]; then
-      for category_dir in "$HOME/ddubsos/docs"/*/; do
+    if [ -d "$DOCS_DIR" ]; then
+      for category_dir in "$DOCS_DIR"/*/; do
         if [ -d "$category_dir" ]; then
           category=$(basename "$category_dir")
           for lang in en es; do
@@ -195,6 +210,7 @@ pkgs.writeShellScriptBin "qs-docs" ''
     ListModel { id: matchesModel }
 
     // File paths
+    property string docsDir: "$DOCS_DIR"
     property string filesJsonPath: "$files_json"
     property string categoriesJsonPath: "$categories_json"
     property string tmpDir: "$tmpdir"
@@ -263,9 +279,9 @@ pkgs.writeShellScriptBin "qs-docs" ''
       // Handle root directory files
       var filePath;
       if (selectedCategory === "root") {
-        filePath = "/home/dwilliams/ddubsos/docs/" + filename;
+        filePath = win.docsDir + "/" + filename;
       } else {
-        filePath = "/home/dwilliams/ddubsos/docs/" + selectedCategory + "/" + filename;
+        filePath = win.docsDir + "/" + selectedCategory + "/" + filename;
       }
 
       const xhr = new XMLHttpRequest();

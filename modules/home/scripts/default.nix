@@ -1,11 +1,15 @@
 {
   config,
+  lib,
+  osConfig,
   pkgs,
   username,
+  host,
   profile,
   ...
 }: {
   home.packages = [
+    (import ./cshell.nix {inherit pkgs lib osConfig;})
     (import ./emopicker9000.nix {inherit pkgs;})
     (import ./hm-find.nix {inherit pkgs;})
     (import ./keybinds.nix {inherit pkgs;})
@@ -24,9 +28,9 @@
     })
     (import ./web-search.nix {inherit pkgs;})
     # Cheatsheets viewer + parser
-    (import ./cheatsheets-parser.nix {inherit pkgs;})
-    (import ./qs-cheatsheets.nix {inherit config pkgs;})
-    (import ./docs-parser.nix {inherit pkgs;})
+    (import ./cheatsheets-parser.nix {inherit pkgs osConfig;})
+    (import ./qs-cheatsheets.nix {inherit config pkgs osConfig;})
+    (import ./docs-parser.nix {inherit pkgs osConfig;})
     # QuickShell scripts
     (import ./qs-vid-wallpapers.nix {inherit pkgs;})
     (import ./qs-vid-wallpapers-apply.nix {inherit pkgs;})
@@ -35,8 +39,7 @@
     (import ./qs-wallpapers-apply.nix {inherit pkgs;})
     (import ./qs-wallpapers-restore.nix {inherit pkgs;})
     (import ./qs-wlogout.nix {inherit pkgs;})
-    (import ./qs-docs.nix {inherit pkgs;})
-    (import ./docs-parser.nix {inherit pkgs;})
+    (import ./qs-docs.nix {inherit pkgs osConfig;})
     (import ./hyprland-float-all.nix {inherit pkgs;})
     (import ./hyprland-change-layout.nix {inherit pkgs;})
     (import ./vpn-ctl.nix {inherit pkgs;})
@@ -45,7 +48,7 @@
     (import ./hyprland-dock.nix {inherit pkgs;})
     (import ./restart.noctalia.nix {inherit pkgs;})
     (import ./cnixcli.nix {
-      inherit pkgs profile;
+      inherit pkgs lib osConfig host profile;
       backupFiles = [
         ".config/mimeapps.list.backup"
         ".config/yazi/theme.toml.backup"

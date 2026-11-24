@@ -2,8 +2,13 @@
   config,
   lib,
   pkgs,
+  osConfig,
   ...
 }: let
+  cfg = osConfig.cestila;
+  shellRegistry = import ../../options/shells.nix {inherit lib;};
+  ryokuInstalled = cfg.desktop.hyprland.enable && shellRegistry.isShellInstalled cfg.desktop "ryoku";
+  ryokuPrimary = cfg.desktop.hyprland.enable && cfg.desktop.shell == "ryoku";
   hasStylix = config ? lib && config.lib ? stylix && config.lib.stylix ? colors;
   stylixColors =
     if hasStylix
@@ -81,5 +86,21 @@
       ''
     else ./.;
 in {
-  xdg.configFile."quickshell/ryoku-bar".source = ryokuBarSource;
+  config = lib.mkIf ryokuInstalled {
+    xdg.configFile."quickshell/ryoku-bar".source = ryokuBarSource;
+
+    systemd.user.services.ryoku-bar = {
+      Unit = {
+        Description = "Ryoku Bar (Quickshell top bar)";
+        PartOf = ["hyprland-session.target"];
+        After = ["hyprland-session.target"];
+      };
+      Service = {
+        ExecStart = "${pkgs.quickshell}/bin/quickshell -p %h/.config/quickshell/ryoku-bar/shell.qml";
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+      Install.WantedBy = lib.mkIf ryokuPrimary ["hyprland-session.target"];
+    };
+  };
 }

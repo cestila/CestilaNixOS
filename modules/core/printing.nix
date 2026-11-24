@@ -1,9 +1,9 @@
 {
-  host,
+  config,
   pkgs,
-  vars, ...
+  ...
 }: let
-  inherit (vars) printEnable;
+  printEnable = config.cestila.services.printing.enable;
 in {
   services = {
     printing = {

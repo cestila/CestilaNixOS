@@ -1,6 +1,7 @@
-_: {
+{config, ...}: {
   security = {
     rtkit.enable = true;
+    sudo.wheelNeedsPassword = config.cestila.security.wheelNeedsPassword;
     polkit = {
       enable = true;
       extraConfig = ''
@@ -14,9 +15,6 @@ _: {
           { return polkit.Result.YES; }
         });
       '';
-    };
-    pam.services.swaylock = {
-      text = ''auth include login '';
     };
   };
 }

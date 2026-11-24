@@ -3,9 +3,11 @@
   pkgs,
   config,
   lib,
-  host,
-  vars, ...
+  ...
 }: let
+  cfg = config.cestila;
+  keyboardLayout = cfg.identity.keyboardLayout;
+  keyboardVariant = cfg.identity.keyboardVariant;
   foreground = config.stylix.base16Scheme.base00;
   textColor = config.stylix.base16Scheme.base05;
   sddm-astronaut = pkgs.sddm-astronaut.override {
@@ -62,31 +64,28 @@
       };
   };
 in {
-  services.displayManager = {
-    sddm = {
-      package = pkgs.kdePackages.sddm;
-      extraPackages = [sddm-astronaut];
-      enable = true;
-      wayland.enable = true;
-      theme = "sddm-astronaut-theme";
-      settings = let
-        keyboardLayout = vars.keyboardLayout or "us";
-        keyboardVariant = vars.keyboardVariant or "";
-      in {
-        X11 = {
-          XkbLayout = keyboardLayout;
-          XkbVariant = keyboardVariant;
+  config = lib.mkIf (cfg.desktop.displayManager == "sddm") {
+    services.displayManager = {
+      sddm = {
+        package = pkgs.kdePackages.sddm;
+        extraPackages = [sddm-astronaut];
+        enable = true;
+        wayland.enable = true;
+        theme = "sddm-astronaut-theme";
+        settings = {
+          X11 = {
+            XkbLayout = keyboardLayout;
+            XkbVariant = keyboardVariant;
+          };
         };
       };
     };
+
+    # Ensure Wayland SDDM also sees XKB defaults
+    systemd.services.display-manager.environment =
+      {XKB_DEFAULT_LAYOUT = keyboardLayout;}
+      // lib.optionalAttrs (keyboardVariant != "") {XKB_DEFAULT_VARIANT = keyboardVariant;};
+
+    environment.systemPackages = [sddm-astronaut];
   };
-
-  # Ensure Wayland SDDM also sees XKB defaults
-  systemd.services.display-manager.environment = let
-    keyboardLayout = vars.keyboardLayout or "us";
-    keyboardVariant = vars.keyboardVariant or "";
-  in ({XKB_DEFAULT_LAYOUT = keyboardLayout;}
-    // lib.optionalAttrs (keyboardVariant != "") {XKB_DEFAULT_VARIANT = keyboardVariant;});
-
-  environment.systemPackages = [sddm-astronaut];
 }

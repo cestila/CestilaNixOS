@@ -1,10 +1,12 @@
 {
-  inputs,
   pkgs,
   lib,
   config,
+  osConfig,
   ...
 }: let
+  cfg = osConfig.cestila;
+  optLib = import ../options/lib.nix {inherit lib;};
   herdrConfig = pkgs.writeText "herdr-config.toml" ''
     # herdr configuration managed by Gentleman.Dots and adapted to Stylix.
 
@@ -60,31 +62,32 @@
   '';
 in {
   # Herdr — agent multiplexer that lives in your terminal (https://herdr.dev)
+  config = lib.mkIf cfg.terminals.herdr.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude [
+      pkgs.herdr
+    ];
 
-  home.packages = [
-    pkgs.herdr
-  ];
+    home.shellAliases = {
+      dev = "herdr";
+    };
 
-  home.shellAliases = {
-    dev = "herdr";
+    # Deploy as a writable, mutable config file seeded with Stylix colors
+    # so Herdr's settings UI can freely modify it at runtime.
+    home.activation.setupHerdrConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      TARGET="$HOME/.config/herdr/config.toml"
+      mkdir -p "$HOME/.config/herdr"
+
+      if [ -L "$TARGET" ]; then
+        $DRY_RUN_CMD rm -f "$TARGET"
+      fi
+
+      if [ ! -f "$TARGET" ]; then
+        $DRY_RUN_CMD cp "${herdrConfig}" "$TARGET"
+      else
+        # If already exists and is writable, update only if not modified or refresh template
+        $DRY_RUN_CMD cp -f "${herdrConfig}" "$TARGET"
+      fi
+      $DRY_RUN_CMD chmod u+rw "$TARGET"
+    '';
   };
-
-  # Deploy as a writable, mutable config file seeded with Stylix colors
-  # so Herdr's settings UI can freely modify it at runtime.
-  home.activation.setupHerdrConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    TARGET="$HOME/.config/herdr/config.toml"
-    mkdir -p "$HOME/.config/herdr"
-
-    if [ -L "$TARGET" ]; then
-      $DRY_RUN_CMD rm -f "$TARGET"
-    fi
-
-    if [ ! -f "$TARGET" ]; then
-      $DRY_RUN_CMD cp "${herdrConfig}" "$TARGET"
-    else
-      # If already exists and is writable, update only if not modified or refresh template
-      $DRY_RUN_CMD cp -f "${herdrConfig}" "$TARGET"
-    fi
-    $DRY_RUN_CMD chmod u+rw "$TARGET"
-  '';
 }

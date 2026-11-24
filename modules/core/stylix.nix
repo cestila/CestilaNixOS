@@ -1,9 +1,9 @@
 {
+  config,
   pkgs,
-  host,
-  vars, ...
+  ...
 }: let
-  inherit (vars) stylixImage;
+  stylixImage = config.cestila.desktop.stylixImage;
 in {
   # Styling Options
   stylix = {

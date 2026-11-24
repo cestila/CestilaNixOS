@@ -1,6 +1,5 @@
-{host, vars, ...}: let
-  keyboardLayout = vars.keyboardLayout or "us";
-  keyboardVariant = vars.keyboardVariant or "";
+{config, ...}: let
+  inherit (config.cestila.identity) keyboardLayout keyboardVariant;
 
   # Treat only known US-based variants as implying layout = "us".
   usVariants = ["dvorak" "colemak" "workman" "intl" "us-intl" "altgr-intl"];

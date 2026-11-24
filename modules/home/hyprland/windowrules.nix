@@ -1,5 +1,10 @@
-{...}: {
-  xdg.configFile."hypr/lua/rules.lua".text = ''
+{
+  lib,
+  osConfig,
+  ...
+}: {
+  config = lib.mkIf osConfig.cestila.desktop.hyprland.enable {
+    xdg.configFile."hypr/lua/rules.lua".text = ''
     -- Window and Layer rules for Hyprland
 
     -- Dialog / modal rules
@@ -49,16 +54,19 @@
     end
 
     -- Layer rules
+    -- Note: Dux Shell (DMS v2.1+) uses native ext-background-effect-v1 for per-widget blur;
+    -- a blanket ^dms:.*$ blur rule blurs DMS's full-screen transparent :background/:clickcatcher
+    -- popout layers and blurs the entire screen behind bar popups.
     local layerRules = {
-        { name = "WaybarBlur", match = { namespace = "^waybar$" }, blur = true },
-        { name = "CestilaBarBlur", match = { namespace = "^cestila-bar$" }, blur = true },
-        { name = "CestilaSidebarBlur", match = { namespace = "^cestila-sidebar$" }, blur = true },
-        { name = "DMSBlur", match = { namespace = "^dms:.*$" }, blur = true },
-        { name = "SwayncBlur", match = { namespace = "^swaync-control-center$" }, blur = true },
+        { name = "WaybarBlur", match = { namespace = "^waybar$" }, blur = true, ignore_alpha = 0 },
+        { name = "CestilaBarBlur", match = { namespace = "^cestila-bar$" }, blur = true, ignore_alpha = 0 },
+        { name = "CestilaSidebarBlur", match = { namespace = "^cestila-sidebar$" }, blur = true, ignore_alpha = 0 },
+        { name = "SwayncBlur", match = { namespace = "^swaync-control-center$" }, blur = true, ignore_alpha = 0 },
     }
 
     for _, lr in ipairs(layerRules) do
         hl.layer_rule(lr)
     end
   '';
+  };
 }

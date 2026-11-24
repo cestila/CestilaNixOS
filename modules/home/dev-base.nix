@@ -1,55 +1,65 @@
-{pkgs, ...}: {
-  # Herramientas fundamentales de desarrollo (comunes para modo TUI y GUI)
-  home.packages = with pkgs; [
-    # Runtimes & Gestores de paquetes
-    go # Lenguaje de programación Go
-    nodejs # Runtime de Node.js
-    python3 # Intérprete Python 3
-    uv # Gestor de paquetes y proyectos Python ultra rápido (Rust)
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../options/lib.nix {inherit lib;};
+in {
+  # Fundamental development tools shared by TUI and GUI modes
+  config = lib.mkIf (cfg.bundles.dev.tui.enable || cfg.bundles.dev.gui.enable) {
+    home.packages = optLib.filterPackages cfg.packages.exclude (with pkgs; [
+      # Runtimes & Package managers
+      go
+      nodejs
+      python3
+      uv
 
-    # Control de versiones y Forjas
-    git # Control de versiones
-    lazygit # Interfaz TUI para Git
-    gh # GitHub CLI oficial
-    glab # GitLab CLI oficial
-    tea # Gitea CLI oficial
-    delta # Pager con resaltado sintáctico para diffs de Git
+      # Version control & Forges
+      git
+      lazygit
+      gh
+      glab
+      tea
+      delta
 
-    # Contenedores (Podman) y PaaS
-    podman # Motor de contenedores rootless
-    podman-compose # Orquestación compose para Podman
-    lazydocker # Interfaz TUI para gestión de contenedores Docker/Podman
-    (writeShellScriptBin "dokploy" ''
-      exec ${nodejs}/bin/npx --yes @dokploy/cli "$@"
-    '') # Dokploy CLI oficial para gestión de servidores y despliegues
+      # Containers (Podman) & PaaS
+      podman
+      podman-compose
+      lazydocker
+      (writeShellScriptBin "dokploy" ''
+        exec ${nodejs}/bin/npx --yes @dokploy/cli "$@"
+      '')
 
-    # Bases de datos y clientes SQL (TUI e interactivos)
-    postgresql # Cliente oficial de PostgreSQL (psql)
-    mariadb.client # Cliente oficial de MySQL / MariaDB (mysql)
-    usql # Cliente universal para SQL con autocompletado (Postgres, MySQL, SQLite, etc.)
-    pgcli # CLI enriquecida para PostgreSQL con sintaxis y autocompletado inteligente
-    mycli # CLI enriquecida para MySQL con sintaxis y autocompletado inteligente
-    harlequin # IDE / visor visual de bases de datos TUI para terminal
+      # Databases & SQL TUI clients
+      postgresql
+      mariadb.client
+      usql
+      pgcli
+      mycli
+      harlequin
 
-    # Herramientas esenciales y utilidades de productividad
-    jq # Procesador JSON en línea de comandos
-    yq-go # Procesador YAML/XML/CSV
-    ripgrep # Búsqueda de texto ultra rápida
-    fd # Alternativa rápida a 'find'
-    fzf # Buscador difuso interactivo
-    bat # Visor de archivos con resaltado sintáctico
-    eza # Alternativa moderna a 'ls'
-    tokei # Estadísticas de código y conteo de líneas
-    tree-sitter # Motor de parseo para editores
-    snyk # Escáner de seguridad y vulnerabilidades en dependencias y código
-    anydoc # Conversor de documentos (.docx, .pdf, etc.) a Markdown para LLMs (Firecrawl)
-    direnv # Entornos por directorio
-    nix-direnv # Integración rápida de direnv con Nix
-  ];
+      # Essential productivity CLI tools
+      jq
+      yq-go
+      ripgrep
+      fd
+      fzf
+      bat
+      eza
+      tokei
+      tree-sitter
+      snyk
+      anydoc
+      direnv
+      nix-direnv
+    ]);
 
-  # PATH para binarios globales instalados vía npm y go en el Home del usuario
-  home.sessionPath = [
-    "$HOME/.npm-global/bin"
-    "$HOME/go/bin"
-  ];
+    # PATH for user-level npm and go binaries
+    home.sessionPath = [
+      "$HOME/.npm-global/bin"
+      "$HOME/go/bin"
+    ];
+  };
 }

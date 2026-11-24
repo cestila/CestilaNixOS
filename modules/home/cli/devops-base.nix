@@ -1,52 +1,66 @@
-{pkgs, ...}: {
-  # Stack base común para DevOps y Administración de Sistemas
-  home.packages = with pkgs; [
-    # Kubernetes, Helm & Orquestación
-    kubectl # CLI oficial de Kubernetes
-    kubectx # Cambio rápido de contextos y namespaces de Kubernetes
-    kubernetes-helm # Gestor de paquetes Helm
-    helmfile # Despliegue declarativo de charts de Helm
-    kustomize # Personalización declarativa de YAMLs de Kubernetes
-    argocd # CLI de GitOps ArgoCD
-    stern # Visualización y seguimiento de logs multi-pod/contenedor
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  devops = cfg.bundles.devops;
+  optLib = import ../../options/lib.nix {inherit lib;};
 
-    # Infraestructura como Código (IaC) & Automatización
-    terraform # Infraestructura como código de HashiCorp
-    terragrunt # Wrapper DRY para Terraform
-    tflint # Linter para código Terraform
-    trivy # Escáner de seguridad y vulnerabilidades para IaC y contenedores
-    ansible # Automatización y gestión de configuración
-    ansible-lint # Linter de buenas prácticas para Playbooks
-    ansible-builder # Creador de Execution Environments para Ansible
+  cloudPackages = {
+    gcp = [pkgs.google-cloud-sdk];
+    firebase = [pkgs.firebase-tools];
+    aws = [pkgs.awscli2];
+    azure = [pkgs.azure-cli];
+    huawei = [pkgs.huaweicloud-cli];
+  };
 
-    # Secretos, Cifrado & Vault
-    vault # HashiCorp Vault CLI para gestión de secretos
-    sops # Cifrado de archivos de configuración y secretos
-    age # Herramienta moderna de cifrado simple
-
-    # Clientes Oficiales de Cloud Providers
-    google-cloud-sdk # Google Cloud CLI (gcloud, gsutil, bq)
-    firebase-tools # Firebase CLI oficial
-    awscli2 # Amazon Web Services CLI v2
-    azure-cli # Microsoft Azure CLI
-    huaweicloud-cli # Huawei Cloud CLI
-
-    # Clientes de Bases de Datos & SQL TUI
-    postgresql # Cliente PostgreSQL (psql)
-    mariadb.client # Cliente MySQL / MariaDB (mysql)
-    usql # Cliente universal para SQL
-    pgcli # PostgreSQL CLI enriquecida
-    mycli # MySQL CLI enriquecida
-    harlequin # Visual SQL IDE en terminal (DuckDB, Postgres, MySQL)
-
-    # Diagnóstico de Red, Seguridad & CI/CD
-    nmap # Escaneo de puertos y auditoría de red
-    mtr # Traceroute y ping interactivo
-    iperf3 # Medición de ancho de banda y rendimiento de red
-    httpie # Cliente HTTP moderno e intuitivo
-    curlie # La potencia de curl con la sintaxis visual de httpie
-    gping # Ping gráfico en tiempo real en terminal
-    doggo # Cliente DNS moderno tipo dig
-    act # Ejecución de GitHub Actions localmente con contenedores
-  ];
+  selectedCloudPkgs = lib.concatMap (c: cloudPackages.${c} or []) devops.clouds;
+in {
+  # Common DevOps and Sysadmin stack composed from configurable subgroups
+  config = lib.mkIf (devops.tui.enable || devops.gui.enable) {
+    home.packages = optLib.filterPackages cfg.packages.exclude (
+      lib.optionals devops.kubernetes (with pkgs; [
+        kubectl
+        kubectx
+        kubernetes-helm
+        helmfile
+        kustomize
+        argocd
+        stern
+      ])
+      ++ lib.optionals devops.iac (with pkgs; [
+        terraform
+        terragrunt
+        tflint
+        trivy
+        ansible
+        ansible-lint
+        ansible-builder
+        vault
+        sops
+        age
+      ])
+      ++ selectedCloudPkgs
+      ++ lib.optionals devops.databases (with pkgs; [
+        postgresql
+        mariadb.client
+        usql
+        pgcli
+        mycli
+        harlequin
+      ])
+      ++ lib.optionals devops.networkTools (with pkgs; [
+        nmap
+        mtr
+        iperf3
+        httpie
+        curlie
+        gping
+        doggo
+        act
+      ])
+    );
+  };
 }

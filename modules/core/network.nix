@@ -1,14 +1,17 @@
 {
+  config,
+  lib,
   pkgs,
   host,
   options,
-  vars, ...
+  ...
 }: let
-  inherit (vars) hostId;
+  hostId = config.cestila.identity.hostId;
+  sec = config.cestila.security;
 in {
   networking = {
     hostName = "${host}";
-    hostId = hostId;
+    inherit hostId;
     networkmanager = {
       enable = true;
       wifi.powersave = false;
@@ -20,24 +23,13 @@ in {
     };
     timeServers = options.networking.timeServers.default ++ ["pool.ntp.org"];
     firewall = {
-      enable = true;
-      allowedTCPPorts = [
-        22
-        80
-        443
-        59010
-        59011
-        8080
-      ];
-      allowedUDPPorts = [
-        51820
-        59010
-        59011
-      ];
+      enable = sec.firewall.enable;
+      allowedTCPPorts = sec.firewall.allowedTCPPorts;
+      allowedUDPPorts = sec.firewall.allowedUDPPorts;
     };
   };
 
-  services.strongswan = {
+  services.strongswan = lib.mkIf sec.vpn.strongswan.enable {
     enable = true;
     secrets = ["ipsec.d/ipsec.nm-l2tp.secrets"];
   };

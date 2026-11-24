@@ -1,25 +1,29 @@
-{pkgs, ...}: {
-  imports = [
-    ./devops-base.nix
-  ];
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
+in {
+  config = lib.mkIf cfg.bundles.devops.tui.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude (with pkgs; [
+      k9s
+      ansible-navigator
+      lazydocker
+      lazygit
+    ]);
 
-  home.packages = with pkgs; [
-    # Herramientas interactivas en terminal (TUI)
-    k9s # Panel TUI para visualización y gestión en tiempo real de Kubernetes
-    ansible-navigator # TUI oficial para ejecución y depuración de Ansible Playbooks
-    lazydocker # Panel TUI para contenedores Docker/Podman
-    lazygit # Panel TUI para flujos Git
-  ];
-
-  # Aliases útiles para DevOps TUI
-  home.shellAliases = {
-    k = "kubectl";
-    kn = "kubens";
-    kc = "kubectx";
-    tf = "terraform";
-    tg = "terragrunt";
-    a = "ansible";
-    ap = "ansible-playbook";
-    an = "ansible-navigator";
+    home.shellAliases = {
+      k = "kubectl";
+      kn = "kubens";
+      kc = "kubectx";
+      tf = "terraform";
+      tg = "terragrunt";
+      a = "ansible";
+      ap = "ansible-playbook";
+      an = "ansible-navigator";
+    };
   };
 }

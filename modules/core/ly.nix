@@ -1,10 +1,9 @@
 {
-  host,
+  config,
   lib,
-  vars, ...
+  ...
 }: let
-  # Import the host-specific variables.nix
-  useLy = vars.displayManager == "tui";
+  useLy = config.cestila.desktop.displayManager == "tui";
 in {
   config = lib.mkIf useLy {
     # Prefer ly when TUI is selected; avoid greetd conflicts

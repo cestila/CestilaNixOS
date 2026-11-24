@@ -1,9 +1,10 @@
 {
-  pkgs,
-  host,
   lib,
-  vars, ...
-}: {
+  osConfig,
+  ...
+}: let
+  mimeDefaultApps = osConfig.cestila.desktop.mimeDefaultApps;
+in {
   xdg = {
     enable = true;
     mime.enable = true;
@@ -27,9 +28,7 @@
     '';
     mimeApps = {
       enable = true;
-      # If the host defines mimeDefaultApps in hosts/${host}/variables.nix,
-      # use it to set per-host default applications.
-      defaultApplications = lib.mkIf (vars ? mimeDefaultApps) vars.mimeDefaultApps;
+      defaultApplications = lib.mkIf (mimeDefaultApps != {}) mimeDefaultApps;
 
       # Example: set default handlers for MIME types and URL schemes.
       # Uncomment the block below and adjust .desktop IDs to your preferred apps.

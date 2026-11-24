@@ -1,20 +1,20 @@
 {
+  config,
   pkgs,
   inputs,
   username,
   host,
   profile,
-  vars,
   ...
 }: let
-  inherit (vars) gitUsername;
+  inherit (config.cestila.identity) gitUsername;
 in {
   imports = [inputs.home-manager.nixosModules.home-manager];
   home-manager = {
     useUserPackages = true;
-    useGlobalPkgs = false;
+    useGlobalPkgs = true;
     backupFileExtension = "backup";
-    extraSpecialArgs = {inherit inputs username host profile pkgs vars;};
+    extraSpecialArgs = {inherit inputs username host profile;};
     users.${username} = {
       imports = [./../home];
       home = {

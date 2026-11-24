@@ -1,149 +1,89 @@
-{
-  # Git Configuration ( For Pulling Software Repos )
-  gitUsername = "Don Williams";
-  gitEmail = "don.e.williams@gmail.com";
+{...}: {
+  cestila = {
+    identity = {
+      gitUsername = "CestilaNixOS OEM";
+      gitEmail = "";
+      timeZone = "America/Argentina/Buenos_Aires";
+      defaultLocale = "es_AR.UTF-8";
+      keyboardLayout = "es";
+      keyboardVariant = "";
+      consoleKeyMap = "es";
+      hostId = "5ab03f50";
+    };
 
-  # Set Timezone & Locale
-  timeZone = "America/Argentina/Buenos_Aires";
-  defaultLocale = "es_AR.UTF-8";
+    hardware = {
+      intelBusId = "PCI:1:0:0";
+      amdgpuBusId = "PCI:5:0:0";
+      nvidiaBusId = "PCI:0:2:0";
+    };
 
-  # Set Displau Manager
-  # `tui` for Text login
-  # `sddm` for graphical GUI
-  # SDDM background is set with stylixImage
-  displayManager = "sddm";
+    desktop = {
+      displayManager = "sddm";
+      cosmic.enable = false;
+      hyprland = {
+        enable = true;
+        monitors = [
+          {
+            output = "Virtual-1";
+            mode = "1920x1080@75";
+            position = "auto";
+            scale = 1;
+          }
+        ];
+        animation = "ml4w-classic";
+      };
+      shell = "noctalia";
+      waybar = {
+        preset = ../../modules/home/waybar/waybar-dwm-2.nix;
+        clock24h = false;
+      };
+      stylixImage = ../../wallpapers/Rainnight.jpg;
+      terminal = "kitty";
+      browser = "brave";
+      fileManager.pcmanfm.enable = true;
+    };
 
-  # Enable/disable bundled applications and desktop environments
-  cosmicEnable = false;
-  hyprlandEnable = true; # Toggle Hyprland compositor, Noctalia/Waybar, Rofi, etc.
-  homestudioEnable = false; # Home Studio & Audio Production (REAPER, synths, plugins, low-latency)
-  homestudioWindowsVstEnable = false; # Soporte para plugins VST de Windows (Wine Staging, Yabridge, DXVK, Vulkan)
+    services = {
+      nfs.enable = true;
+      printing.enable = false;
+    };
 
-  # Perfiles de Desarrollo (TUI / GUI)
-  devTuiEnable = false; # Modo Terminal: Herdr, Neovim/LazyVim, Engram, OpenCode, Antigravity-CLI, Pomodoro, Node/Python/uv/Podman
-  devGuiEnable = true; # Modo Gráfico: Antigravity IDE, VSCode, Zed Editor, Engram, OpenCode, Node/Python/uv/Podman
+    security.wheelNeedsPassword = true;
 
-  # Perfiles DevOps, Cloud & Administración de Sistemas (TUI / GUI)
-  devopsTuiEnable = false; # Modo Terminal: k9s, kubectl, helm, terraform, ansible, vault, harlequin, usql, pgcli, mycli, cloud CLIs
-  devopsGuiEnable = true; # Modo Gráfico: DBeaver, Bruno (API client), Remmina (RDP/SSH/VNC), Freelens (Flatpak)
+    bundles = {
+      dev = {
+        tui.enable = false;
+        gui.enable = true;
+        python.enable = false;
+      };
+      devops = {
+        tui.enable = false;
+        gui.enable = true;
+      };
+      homestudio = {
+        enable = false;
+        windowsVst = false;
+      };
+      comms = {
+        discord.enable = true;
+        telegram.enable = true;
+        whatsapp.enable = true;
+        notion.enable = true;
+      };
+      gaming.steam.enable = true;
+      reverseEngineering.enable = true;
+      localAi.ollama.enable = true;
+    };
 
-  # Opciones individuales de editores/terminales
-  herdrEnable = false;
-  tmuxEnable = false;
-  alacrittyEnable = true;
-  weztermEnable = true;
-  ghosttyEnable = true;
-  vscodeEnable = true;
-  antigravityEnable = false;
-  zedEnable = true; # Zed Editor
-  helixEnable = true;
-  #To install rebuild, then run cnixcli doom install
-  doomEmacsEnable = false;
+    editors = {
+      antigravity.enable = false;
+      helix.enable = true;
+    };
 
-  # Python development tools
-  pythonEnable = false;
-
-  # P10K or starship prompt
-  userPrompt = "starship";
-
-  # Hyprland Settings
-  extraMonitorSettings = "monitor=Virtual-1,1920x1080@75,auto,1";
-
-  # Bar/Shell Settings
-  # Choose between noctalia or waybar
-  barChoice = "noctalia";
-
-  # Waybar Settings (used when barChoice = "waybar")
-  clock24h = false;
-
-  # Program Options
-  browser = "brave"; # Set Default Browser (google-chrome-stable for google-chrome)
-
-  # Host-level default applications (picked up by Home Manager xdg.mimeApps)
-  # Uncomment and adjust the .desktop IDs to set per-host defaults.
-  # mimeDefaultApps = {
-  #   # PDFs
-  #   "application/pdf" = ["okular.desktop"];
-  #   "application/x-pdf" = ["okular.desktop"];
-  #   # Web browser
-  #   "x-scheme-handler/http"  = ["google-chrome.desktop"];  # or brave-browser.desktop, firefox.desktop
-  #   "x-scheme-handler/https" = ["google-chrome.desktop"];
-  #   "text/html"              = ["google-chrome.desktop"];
-  #   # Files
-  #   "inode/directory" = ["thunar.desktop"];      # file manager
-  #   "text/plain"      = ["nano.desktop"];        # or code.desktop
-  # };
-
-  terminal = "kitty"; # Set Default System Terminal
-  keyboardLayout = "es";
-  keyboardVariant = "";
-  consoleKeyMap = "es";
-
-  # For hybrid support (Intel/NVIDIA Prime or AMD/NVIDIA)
-  intelID = "PCI:1:0:0";
-  amdgpuID = "PCI:5:0:0";
-  nvidiaID = "PCI:0:2:0";
-
-  # Enable NFS
-  enableNFS = true;
-
-  # Enable Printing Support
-  printEnable = false;
-
-  # Enable PCManFM GUI File Manager
-  pcmanfmEnable = true;
-
-  # Set Stylix Image
-  # This will set your color palette
-  # Default background
-  # Add new images to ~/CestilaNixOS/wallpapers
-  #stylixImage = ../../wallpapers/mountainscapedark.jpg;
-  #stylixImage = ../../wallpapers/AnimeGirlNightSky.jpg;
-  #stylixImage = ../../wallpapers/Anime-Purple-eyes.png;
-  stylixImage = ../../wallpapers/Rainnight.jpg;
-  #stylixImage = ../../wallpapers/zaney-wallpaper.jpg;
-  #stylixImage = ../../wallpapers/nix-wallpapers-strips-logo.jpg;
-  #stylixImage = ../../wallpapers/beautifulmountainscape.jpg;
-
-  # Set Waybar
-  # Available options:
-  waybarChoice = ../../modules/home/waybar/waybar-dwm-2.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-simple.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-curved.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jerry.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-ddubs.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-ddubs-2.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-dwm.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-TheBlackDon.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-tony.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-ddubsos-v1.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-mecha.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jak-catppuccin.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jak-ml4w-modern.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jak-oglo-simple.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jwt-catppuccin.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jwt-transparent.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-jwt-ultradark.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-pctrade-catppuccin.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-mangowc-jak-catppuccin.nix;
-  #waybarChoice = ../../modules/home/waybar/waybar-old-ddubsos.nix;
-
-  # Set Animation style
-  # Available options are:
-  animChoice = ../../modules/home/hyprland/animations-end4.nix;
-  #animChoice = ../../modules/home/hyprland/animations-def.nix;
-  #animChoice = ../../modules/home/hyprland/animations-end4-slide.nix;
-  #animChoice = ../../modules/home/hyprland/animations-end-slide.nix;
-  #animChoice = ../../modules/home/hyprland/animations-dynamic.nix;
-  #animChoice = ../../modules/home/hyprland/animations-moving.nix;
-  #animChoice = ../../modules/home/hyprland/animations-hyde-optimized.nix;
-  #animChoice = ../../modules/home/hyprland/animations-mahaveer-me-1.nix;
-  #animChoice = ../../modules/home/hyprland/animations-mahaveer-me-2.nix;
-  #animChoice = ../../modules/home/hyprland/animations-ml4w-classic.nix;
-  #animChoice = ../../modules/home/hyprland/animations-ml4w-fast.nix;
-  #animChoice = ../../modules/home/hyprland/animations-ml4w-high.nix;
-
-  # Set network hostId if required (needed for zfs)
-  # Otherwise leave as-is
-  hostId = "5ab03f50";
+    terminals = {
+      alacritty.enable = true;
+      wezterm.enable = true;
+      ghostty.enable = true;
+    };
+  };
 }

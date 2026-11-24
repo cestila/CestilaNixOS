@@ -1,56 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Restart the Noctalia QuickShell session by terminating only the noctalia-shell
-# processes, avoiding any signals to unrelated process groups (e.g. Hyprland).
+# Restart Noctalia cleanly via its systemd user service when available,
+# falling back to signal-based restart for ad-hoc sessions.
 
-log() { printf "[restart.noctalia] %s\n" "$*"; }
-
-list_target_pids() {
-  # Collect only PIDs whose command explicitly runs noctalia or noctalia-shell
-  # - direct wrapper: ".../noctalia" or ".../noctalia-shell"
-  # - quickshell/qs with "-c noctalia-shell"
-  ps -eo pid=,cmd= \
-    | ${GREP:-grep} -E "([ /]|^)(noctalia|noctalia-shell)( |$)|(^|[ ])(qs|quickshell)( | ).*-c( |=)?(noctalia|noctalia-shell)( |$)" \
-    | awk '{print $1}'
-}
-
-terminate_targets() {
-  local pids left tries
-  mapfile -t pids < <(list_target_pids || true)
-
-  if ((${#pids[@]} > 0)); then
-    kill -TERM "${pids[@]}" 2>/dev/null || true
+if command -v systemctl >/dev/null 2>&1 && systemctl --user list-unit-files noctalia.service >/dev/null 2>&1; then
+  if systemctl --user restart noctalia.service; then
+    exit 0
   fi
+fi
 
-  # Wait up to ~3s for clean exit
-  for tries in {1..15}; do
-    mapfile -t left < <(list_target_pids || true)
-    ((${#left[@]} == 0)) && break
-    sleep 0.2
-  done
+pkill -TERM -x noctalia 2>/dev/null || true
+for _ in {1..15}; do
+  pgrep -x noctalia >/dev/null 2>&1 || break
+  sleep 0.2
+done
+pkill -KILL -x noctalia 2>/dev/null || true
 
-  # Force kill leftovers only (do not touch anything else)
-  if ((${#left[@]} > 0)); then
-    kill -KILL "${left[@]}" 2>/dev/null || true
-  fi
-}
-
-start_noctalia() {
-  # Prefer the noctalia binary to ensure proper env and runtime flags
-  if command -v noctalia >/dev/null 2>&1; then
-    nohup setsid noctalia --daemon >/dev/null 2>&1 &
-  elif command -v noctalia-shell >/dev/null 2>&1; then
-    nohup setsid noctalia-shell >/dev/null 2>&1 &
-  elif command -v quickshell >/dev/null 2>&1; then
-    nohup setsid quickshell -c noctalia-shell >/dev/null 2>&1 &
-  elif command -v qs >/dev/null 2>&1; then
-    nohup setsid qs -c noctalia-shell >/dev/null 2>&1 &
-  else
-    echo "Error: noctalia/noctalia-shell/quickshell/qs not found in PATH" >&2
-    exit 1
-  fi
-}
-
-terminate_targets
-start_noctalia
+if command -v noctalia >/dev/null 2>&1; then
+  nohup setsid noctalia >/dev/null 2>&1 &
+else
+  echo "Error: noctalia not found in PATH" >&2
+  exit 1
+fi

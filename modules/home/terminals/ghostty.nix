@@ -1,16 +1,18 @@
 {
   pkgs,
   config,
+  lib,
+  osConfig,
   ...
 }: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
   ghostHome = "${config.xdg.configHome}/ghostty";
   shaderFile = "${ghostHome}/shaders/cursor_smear_gentleman.glsl";
 in {
-  # Disable Stylix overriding Ghostty configuration
-  stylix.targets.ghostty.enable = false;
-
-  # Declaratively symlink shaders and themes folders to the user's config directory
-  xdg.configFile = {
+  config = lib.mkIf cfg.terminals.ghostty.enable {
+    # Declaratively symlink shaders and themes folders to the user's config directory
+    xdg.configFile = {
     "ghostty/shaders" = {
       source = ./ghostty/shaders;
       recursive = true;
@@ -167,7 +169,7 @@ in {
   '';
 
   # Wrapper script to launch Ghostty with background image from a randomized symlink
-  home.packages = [
+  home.packages = optLib.filterPackages cfg.packages.exclude [
     (pkgs.writeShellScriptBin "ghostty-bg" ''
             #!/usr/bin/env bash
             set -euo pipefail
@@ -249,4 +251,5 @@ in {
             fi
     '')
   ];
+  };
 }

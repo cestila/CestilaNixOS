@@ -1,4 +1,11 @@
-{pkgs, ...}: let
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
   dbeaver-wrapped = pkgs.symlinkJoin {
     name = "dbeaver-wrapped";
     paths = [pkgs.dbeaver-bin];
@@ -9,15 +16,12 @@
     '';
   };
 in {
-  imports = [
-    ./devops-base.nix
-  ];
-
-  home.packages = [
-    # Herramientas visuales y de escritorio para DevOps & Sysadmin
-    dbeaver-wrapped # Entorno visual universal para bases de datos (PostgreSQL, MySQL, Oracle, SQLite, etc.)
-    pkgs.bruno # Cliente API REST / GraphQL rápido, offline y basado en archivos Git (alternativa a Postman)
-    pkgs.remmina # Cliente de escritorios remotos, RDP, SSH y VNC
-    pkgs.anydesk # Software de escritorio remoto y asistencia remota
-  ];
+  config = lib.mkIf cfg.bundles.devops.gui.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude [
+      dbeaver-wrapped
+      pkgs.bruno
+      pkgs.remmina
+      pkgs.anydesk
+    ];
+  };
 }

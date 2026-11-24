@@ -4,6 +4,7 @@
   fetchurl,
   autoPatchelfHook,
 }:
+# NOTE: Upstream /cli/latest/ URL is mutable; pin to a versioned release URL when available to avoid hash mismatches on upstream updates.
 stdenv.mkDerivation rec {
   pname = "huaweicloud-cli";
   version = "latest";

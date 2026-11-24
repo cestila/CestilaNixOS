@@ -1,9 +1,15 @@
-{pkgs, ...}: {
-  programs.wezterm = {
-    enable = true;
-    package = pkgs.wezterm;
-  };
-  home.file."./.config/wezterm/wezterm.lua".text = ''
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: {
+  config = lib.mkIf osConfig.cestila.terminals.wezterm.enable {
+    programs.wezterm = {
+      enable = true;
+      package = pkgs.wezterm;
+    };
+    home.file."./.config/wezterm/wezterm.lua".text = ''
     -- Config from Drew @justaguylinux small mods
 
      local wezterm = require("wezterm")
@@ -79,4 +85,5 @@
      }
     return config
   '';
+  };
 }

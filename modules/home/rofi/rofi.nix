@@ -1,9 +1,12 @@
 {
   pkgs,
   config,
+  lib,
+  osConfig,
   ...
 }: {
-  programs = {
+  config = lib.mkIf osConfig.cestila.desktop.hyprland.enable {
+    programs = {
     rofi = {
       enable = true;
       package = pkgs.rofi;
@@ -203,5 +206,6 @@
         };
       };
     };
+  };
   };
 }

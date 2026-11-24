@@ -1,5 +1,5 @@
-{host, vars, ...}: let
-  inherit (vars) intelID nvidiaID;
+{config, ...}: let
+  inherit (config.cestila.hardware) intelBusId nvidiaBusId;
 in {
   imports = [
     ../../modules/drivers
@@ -10,8 +10,8 @@ in {
   drivers.nvidia.enable = true;
   drivers.nvidia-prime = {
     enable = true;
-    intelBusID = "${intelID}";
-    nvidiaBusID = "${nvidiaID}";
+    intelBusID = "${intelBusId}";
+    nvidiaBusID = "${nvidiaBusId}";
   };
   drivers.intel.enable = false;
   vm.guest-services.enable = false;

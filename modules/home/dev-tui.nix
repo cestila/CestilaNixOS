@@ -1,39 +1,27 @@
 {
-  pkgs,
-  host,
   lib,
-  vars, ...
+  osConfig,
+  pkgs,
+  ...
 }: let
-  hyprlandEnable = vars.hyprlandEnable or true;
+  cfg = osConfig.cestila;
+  optLib = import ../options/lib.nix {inherit lib;};
 in {
-  imports =
-    [
-      ./dev-base.nix
-      ./herdr.nix
-      ./editors/neovim.nix
-    ]
-    ++ (
-      if hyprlandEnable
-      then [./terminals/ghostty.nix]
-      else []
+  config = lib.mkIf cfg.bundles.dev.tui.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude (
+      (with pkgs; [
+        pomodoro-gtk
+        glow
+        mdcat
+        mermaid-cli
+      ])
+      ++ lib.optional (cfg.bundles.dev.aiAgents.enable && cfg.bundles.dev.aiAgents.antigravityCli) pkgs.google-antigravity-cli
     );
 
-  home.packages = with pkgs; [
-    # Google Antigravity CLI para terminal
-    google-antigravity-cli
-
-    # Pomodoro para escritorio (COSMIC / Wayland)
-    pomodoro-gtk
-
-    # Visores TUI de Markdown y soporte de diagramas
-    glow
-    mdcat
-    mermaid-cli
-  ];
-
-  # Configurar Neovim como editor por defecto en sesión
-  home.sessionVariables = {
-    EDITOR = lib.mkDefault "nvim";
-    VISUAL = lib.mkDefault "nvim";
+    # Default editor in terminal dev mode
+    home.sessionVariables = {
+      EDITOR = lib.mkDefault "nvim";
+      VISUAL = lib.mkDefault "nvim";
+    };
   };
 }

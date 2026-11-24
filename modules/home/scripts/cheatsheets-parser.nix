@@ -1,10 +1,18 @@
-{pkgs}:
-pkgs.writeShellScriptBin "cheatsheets-parser" ''
+{
+  pkgs,
+  osConfig ? null,
+}: let
+  defaultFlake =
+    if osConfig != null && (osConfig.cestila.identity.flakePath or null) != null
+    then osConfig.cestila.identity.flakePath
+    else "$HOME/workspace/Personales/CestilaNixOS";
+in
+  pkgs.writeShellScriptBin "cheatsheets-parser" ''
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Default paths (ported to CestilaNixOS repo location)
-    CHEATSHEETS_DIR="$HOME/CestilaNixOS/cheatsheets"
+    # Default paths
+    CHEATSHEETS_DIR="''${CHEATSHEETS_DIR:-''${NH_FLAKE:-${defaultFlake}}/cheatsheets}"
 
     # Handle arguments
     MODE="''${1:-files}"

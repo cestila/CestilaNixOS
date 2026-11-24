@@ -1,9 +1,14 @@
-{pkgs, ...}: let
-  enableEvilHelix = true; # Set to true to enable the configuration
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
 in {
-  home.packages = with pkgs; (
-    if enableEvilHelix
-    then [
+  config = lib.mkIf cfg.editors.helix.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude (with pkgs; [
       evil-helix
       cmake-language-server
       jsonnet-language-server
@@ -23,13 +28,9 @@ in {
       docker-compose
       docker-language-server
       typescript-language-server
-    ]
-    else []
-  );
+    ]);
 
-  home.file.".config/helix/languages.toml".text =
-    if enableEvilHelix
-    then ''
+    home.file.".config/helix/languages.toml".text = ''
       [language-server.nil]
       command = "nil"
 
@@ -41,12 +42,9 @@ in {
 
       [language-server.markdown]
       command = "marksman"
-    ''
-    else "";
+    '';
 
-  home.file.".config/helix/config.toml".text =
-    if enableEvilHelix
-    then ''
+    home.file.".config/helix/config.toml".text = ''
       theme = "catppuccin_mocha"
       #theme = "ao"
 
@@ -83,6 +81,6 @@ in {
       [editor.inline-diagnostics]
       cursor-line = "hint"
       other-lines = "hint"
-    ''
-    else "";
+    '';
+  };
 }

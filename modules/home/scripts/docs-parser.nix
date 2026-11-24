@@ -1,10 +1,18 @@
-{pkgs}:
-pkgs.writeShellScriptBin "docs-parser" ''
+{
+  pkgs,
+  osConfig ? null,
+}: let
+  defaultFlake =
+    if osConfig != null && (osConfig.cestila.identity.flakePath or null) != null
+    then osConfig.cestila.identity.flakePath
+    else "$HOME/workspace/Personales/CestilaNixOS";
+in
+  pkgs.writeShellScriptBin "docs-parser" ''
     #!/usr/bin/env bash
     set -euo pipefail
 
     # Default paths
-    DOCS_DIR="$HOME/ddubsos/docs"
+    DOCS_DIR="''${DOCS_DIR:-''${NH_FLAKE:-${defaultFlake}}/docs}"
 
     # Handle arguments
     MODE="''${1:-files}"

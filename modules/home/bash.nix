@@ -1,4 +1,4 @@
-{profile, ...}: {
+{host, ...}: {
   programs.bash = {
     enable = true;
     enableCompletion = true;
@@ -9,8 +9,8 @@
       fi
     '';
     shellAliases = {
-      fr = "nh os switch --hostname ${profile}";
-      fu = "nh os switch --hostname ${profile} --update";
+      fr = "nh os switch --hostname ${host}";
+      fu = "nh os switch --hostname ${host} --update";
       cnu = "cnixcli update";
       zu = "echo \"[DEPRECATED] 'zu' is deprecated; using 'cnu'\" >&2 && cnixcli update";
       ncg = "nix-collect-garbage --delete-old && sudo nix-collect-garbage -d && sudo /run/current-system/bin/switch-to-configuration boot";

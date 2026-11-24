@@ -1,14 +1,12 @@
 {
   pkgs,
   lib,
-  host,
-  vars, ...
+  osConfig,
+  ...
 }: let
-  homestudioWindowsVstEnable =
-    vars.homestudioWindowsVstEnable
-    or vars.homestudioWindowsVSTEnable
-    or vars.homestudioWinVstEnable
-    or false;
+  cfg = osConfig.cestila;
+  optLib = import ../options/lib.nix {inherit lib;};
+  homestudioWindowsVstEnable = cfg.bundles.homestudio.windowsVst;
 
   # Script de ayuda para configurar Vulkan, DXVK, fuentes y runtimes en ~/.wine-homestudio
   setupWineScript = pkgs.writeShellScriptBin "homestudio-setup-wine" ''
@@ -56,56 +54,51 @@
     }
     else {};
 in {
-  # REAPER se instala desde Nix. Sus extensiones, scripts y plugins (ReaPack,
-  # ReaAssist, SWS, ReaImGui, JSFX) se gestionan directamente con ReaPack dentro de REAPER.
-  home.packages =
-    (with pkgs; [
-      # DAW
-      reaper
+  config = lib.mkIf cfg.bundles.homestudio.enable {
+    # REAPER is installed from Nix; ReaPack manages scripts/extensions inside REAPER.
+    home.packages = optLib.filterPackages cfg.packages.exclude (
+      (with pkgs; [
+        reaper
+        qpwgraph
+        easyeffects
+        lsp-plugins
+        calf
+        x42-plugins
+        distrho-ports
+        dragonfly-reverb
+        neural-amp-modeler-lv2
+        guitarix
+        chow-tape-model
+        zam-plugins
+        airwindows-lv2
+      ])
+      ++ windowsVstPackages
+    );
 
-      # Enrutamiento, control y patchbays de PipeWire / JACK
-      qpwgraph # Patchbay gráfico de PipeWire
-      easyeffects # Efectos y ecualización de sistema / micrófono
+    home.sessionVariables = windowsVstSessionVars;
 
-      # Procesamiento, mezcla y masterización (VST / LV2)
-      lsp-plugins # Linux Studio Plugins (ecualizadores, dinámicas, analizadores)
-      calf # Calf Studio Gear (suite de mezcla)
-      x42-plugins # Plugins de utilidad, balance y medición
-      distrho-ports # Colección portada de sintes y efectos
-      dragonfly-reverb # Suite de reverberación (Hall, Room, Plate)
-      neural-amp-modeler-lv2 # NAM: Modelado de amplificadores de guitarra/bajo por IA
-      guitarix # Procesador de guitarra / efectos
-      chow-tape-model # Emulación analógica de cinta
-      zam-plugins # Compresores, limitadores y procesadores para mastering
-      airwindows-lv2 # Algoritmos de mezcla y DSP de Airwindows
-    ])
-    ++ windowsVstPackages;
+    home.activation.seedHomeStudioConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      $DRY_RUN_CMD mkdir -p "$HOME/.vst3"
+      $DRY_RUN_CMD mkdir -p "$HOME/.vst"
+      $DRY_RUN_CMD mkdir -p "$HOME/.clap"
+      $DRY_RUN_CMD mkdir -p "$HOME/.lv2"
 
-  # Variables de entorno dedicadas para el Home Studio y Wine
-  home.sessionVariables = windowsVstSessionVars;
+      ${
+        if homestudioWindowsVstEnable
+        then ''
+          $DRY_RUN_CMD mkdir -p "$HOME/.config/yabridgectl"
+          $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Common Files/VST3"
+          $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Common Files/VST2"
+          $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Vstplugins"
+          $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files (x86)/Common Files/VST3"
+          $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files (x86)/Vstplugins"
 
-  # Inicialización de directorios de plugins y configuración de Yabridgectl (si Windows VST está activo)
-  home.activation.seedHomeStudioConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    $DRY_RUN_CMD mkdir -p "$HOME/.vst3"
-    $DRY_RUN_CMD mkdir -p "$HOME/.vst"
-    $DRY_RUN_CMD mkdir -p "$HOME/.clap"
-    $DRY_RUN_CMD mkdir -p "$HOME/.lv2"
-
-    ${
-      if homestudioWindowsVstEnable
-      then ''
-        $DRY_RUN_CMD mkdir -p "$HOME/.config/yabridgectl"
-        $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Common Files/VST3"
-        $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Common Files/VST2"
-        $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files/Vstplugins"
-        $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files (x86)/Common Files/VST3"
-        $DRY_RUN_CMD mkdir -p "$HOME/.wine-homestudio/drive_c/Program Files (x86)/Vstplugins"
-
-        if [ ! -f "$HOME/.config/yabridgectl/config.toml" ]; then
-          $DRY_RUN_CMD printf 'plugin_dirs = [\n    \x27%s/.wine-homestudio/drive_c/Program Files/Common Files/VST3\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files/Common Files/VST2\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files/Vstplugins\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files (x86)/Common Files/VST3\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files (x86)/Vstplugins\x27,\n]\nvst2_location = \x27centralized\x27\nno_verify = false\nblacklist = []\n' "$HOME" "$HOME" "$HOME" "$HOME" "$HOME" > "$HOME/.config/yabridgectl/config.toml"
-        fi
-      ''
-      else ""
-    }
-  '';
+          if [ ! -f "$HOME/.config/yabridgectl/config.toml" ]; then
+            $DRY_RUN_CMD printf 'plugin_dirs = [\n    \x27%s/.wine-homestudio/drive_c/Program Files/Common Files/VST3\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files/Common Files/VST2\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files/Vstplugins\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files (x86)/Common Files/VST3\x27,\n    \x27%s/.wine-homestudio/drive_c/Program Files (x86)/Vstplugins\x27,\n]\nvst2_location = \x27centralized\x27\nno_verify = false\nblacklist = []\n' "$HOME" "$HOME" "$HOME" "$HOME" "$HOME" > "$HOME/.config/yabridgectl/config.toml"
+          fi
+        ''
+        else ""
+      }
+    '';
+  };
 }

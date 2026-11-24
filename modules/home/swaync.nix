@@ -1,16 +1,23 @@
 {
   config,
-  host,
   lib,
-  vars, ...
+  osConfig,
+  ...
 }: let
-  barChoice = vars.barChoice or "waybar";
-  isDux = barChoice == "dux-shell" || barChoice == "dux" || barChoice == "dms";
+  cfg = osConfig.cestila;
+  shellRegistry = import ../options/shells.nix {inherit lib;};
+  primaryCaps = shellRegistry.getShell cfg.desktop.shell;
+  anyNeedsSwaync = shellRegistry.anyShellMatches cfg.desktop (s: !s.ownsNotifications);
+  enableSwaync = cfg.desktop.hyprland.enable && anyNeedsSwaync;
 in {
-  home.file."${config.xdg.configHome}/swaync/images/catppuccin-macchiato.png".source =
-    ./swaync/images/catppuccin-macchiato.png;
-  services.swaync = {
-    enable = !isDux;
+  config = lib.mkIf enableSwaync {
+    systemd.user.services = lib.mkIf primaryCaps.ownsNotifications {
+      swaync.Install.WantedBy = lib.mkForce [];
+    };
+    home.file."${config.xdg.configHome}/swaync/images/catppuccin-macchiato.png".source =
+      ./swaync/images/catppuccin-macchiato.png;
+    services.swaync = {
+      enable = true;
     settings = {
       positionX = "right";
       positionY = "top";
@@ -317,5 +324,6 @@ in {
         color: #${config.lib.stylix.colors.base05}
       }
     '';
+    };
   };
 }

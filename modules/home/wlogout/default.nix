@@ -1,5 +1,11 @@
-{config, ...}: {
-  programs.wlogout = {
+{
+  config,
+  lib,
+  osConfig,
+  ...
+}: {
+  config = lib.mkIf osConfig.cestila.desktop.hyprland.enable {
+    programs.wlogout = {
     enable = true;
     layout = [
       {
@@ -101,5 +107,6 @@
   home.file.".config/wlogout/icons" = {
     source = ./icons;
     recursive = true;
+  };
   };
 }

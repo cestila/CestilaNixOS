@@ -1,775 +1,306 @@
 {
   pkgs,
-  profile,
-  backupFiles ? [".config/mimeapps.list.backup"],
-  ...
+  lib,
+  osConfig,
+  host ? "default",
+  profile ? "intel",
+  backupFiles ? [],
 }: let
-  backupFilesString = pkgs.lib.strings.concatStringsSep " " backupFiles;
+  configuredFlake = osConfig.cestila.identity.flakePath;
+  defaultFlakeExpr =
+    if configuredFlake != null
+    then configuredFlake
+    else "";
 
-  # Create the get-doom script as a dependency
-  get-doom-script = pkgs.writeShellScriptBin "get-doom" ''
+  cnixcliBin = pkgs.writeShellScriptBin "cnixcli" ''
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # --- Icons ---
-    ICON_CHECK="✔"
-    ICON_INFO="ℹ"
-    ICON_ROCKET="🚀"
+    readonly DEFAULT_HOST="${host}"
+    readonly DEFAULT_PROFILE="${profile}"
+    readonly CONFIGURED_FLAKE="${defaultFlakeExpr}"
+    readonly BACKUP_FILES=( ${lib.concatMapStringsSep " " (f: ''"${f}"'') backupFiles} )
 
-    # --- Helper Functions ---
-    print_status() {
-      echo
-      echo "--- $ICON_INFO $1 ---"
-    }
-
-    print_success() {
-      echo "--- $ICON_CHECK $1 ---"
-    }
-
-    print_banner() {
-      echo "==============================="
-      echo " Doom Emacs Installer $ICON_ROCKET"
-      echo "==============================="
-    }
-
-    is_doom_installed() {
-      local dir="$1"
-      [[ -x "$dir/bin/doom" ]] && [[ -f "$dir/core/doom.el" ]]
-    }
-
-    emacsdir_is_empty() {
-      local dir="$1"
-      [[ -d "$dir" ]] && [[ -z "$(ls -A "$dir" 2>/dev/null)" ]]
-    }
-
-    # --- Main Script ---
-    print_banner
-    EMACSDIR="$HOME/.emacs.d"
-
-    if is_doom_installed "$EMACSDIR"; then
-      print_success "Doom Emacs is already installed."
-      exit 0
-    fi
-
-    if [[ -d "$EMACSDIR" ]]; then
-      if emacsdir_is_empty "$EMACSDIR"; then
-        print_status "Found empty $EMACSDIR; proceeding to install Doom Emacs into it..."
-      else
-        echo "Error: Found $EMACSDIR but it does not look like a Doom Emacs installation." >&2
-        echo "Refusing to overwrite a non-empty directory. Move it away and re-run, e.g.:" >&2
-        echo "  mv \"$EMACSDIR\" \"$EMACSDIR.bak\"" >&2
-        exit 1
-      fi
-    fi
-
-    print_status "Cloning Doom Emacs..."
-    ${pkgs.git}/bin/git clone --depth 1 https://github.com/doomemacs/doomemacs "$EMACSDIR"
-    print_success "Doom Emacs cloned."
-
-    print_status "Running Doom install..."
-    "$EMACSDIR/bin/doom" install
-    print_success "Doom install complete."
-
-    print_status "Running doom sync..."
-    "$EMACSDIR/bin/doom" sync
-    print_success "Doom sync complete."
-
-    echo
-    print_success "All done! Doom Emacs is ready to use."
-  '';
-  cnixcli = pkgs.writeShellScriptBin "cnixcli" ''
-    #!${pkgs.bash}/bin/bash
-    set -euo pipefail
-
-    # --- Program info ---
-    #
-    # cnixcli - NixOS System Management CLI
-    # ==================================
-    #
-    #    Purpose: NixOS system management utility for CestilaNixOS
-    #     Author: cestila
-    # Start Date: June 7th, 2025
-    #    Version: 1.0.2
-    #
-    # Architecture:
-    # - Nix-generated shell script using writeShellScriptBin
-    # - Configuration via Nix parameters (profile, backupFiles)
-    # - Uses 'nh' tool for NixOS operations, 'inxi' for diagnostics
-    # - Git integration for host configuration versioning
-    #
-    # Helper Functions:
-    # verify_hostname()     - Validates current hostname against flake.nix host variable
-    #                        Exits with error if mismatch or missing host directory
-    # detect_gpu_profile()  - Parses lspci output to identify GPU hardware
-    #                        Returns: nvidia/nvidia-laptop/amd-hybrid/amd/intel/vm/empty
-    # handle_backups()      - Removes files listed in BACKUP_FILES array from $HOME
-    # parse_nh_args()      - Parses command-line arguments for nh operations
-    # print_help()         - Outputs command usage and available operations
-    #
-    # Command Functions:
-    # cleanup              - Interactive cleanup of old generations via 'nh clean'
-    # diag                 - Generate system report using 'inxi --full'
-    # list-gens           - Display user/system generations via nix-env and nix profile
-    # rebuild             - NixOS rebuild using 'nh os switch'
-    # rebuild-boot        - NixOS rebuild for next boot using 'nh os boot'
-    # trim                - SSD optimization via 'sudo fstrim -v /'
-    # update              - Flake update + rebuild using 'nh os switch --update'
-    # update-host         - Modify flake.nix host/profile variables via sed
-    # add-host            - Add new host configuration
-    # del-host            - Delete host configuration
-    # doom [sub]          - Doom Emacs management (install/status/remove/update)
-    #
-    # Variables:
-    # PROJECT             - Base directory name (cestila)
-    # PROFILE             - Hardware profile from Nix parameter
-    # BACKUP_FILES        - Array of backup file paths to clean
-    # FLAKE_NIX_PATH      - Path to flake.nix for host/profile updates
-    #
-
-
-    # --- Configuration ---
-    if [ -n "''${NH_FLAKE:-}" ] && [ -f "$NH_FLAKE/flake.nix" ]; then
-      FLAKE_DIR="$NH_FLAKE"
-    elif [ -f "$HOME/workspace/Personales/CestilaNixOS/flake.nix" ]; then
-      FLAKE_DIR="$HOME/workspace/Personales/CestilaNixOS"
-    elif [ -f "$HOME/CestilaNixOS/flake.nix" ]; then
-      FLAKE_DIR="$HOME/CestilaNixOS"
-    elif [ -f "$HOME/my-cestilanixos/flake.nix" ]; then
-      FLAKE_DIR="$HOME/my-cestilanixos"
+    if [[ -t 1 ]]; then
+      RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'; BOLD=$'\033[1m'; NC=$'\033[0m'
     else
-      FLAKE_DIR="$HOME/workspace/Personales/CestilaNixOS"
+      RED=""; GREEN=""; YELLOW=""; BLUE=""; BOLD=""; NC=""
     fi
-    PROJECT_DIR="$FLAKE_DIR"
-    PROFILE_DEFAULT="${profile}"
-    BACKUP_FILES_STR="${backupFilesString}"
-    VERSION="1.0.2"
-    FLAKE_NIX_PATH="$FLAKE_DIR/flake.nix"
 
-    read -r -a BACKUP_FILES <<< "$BACKUP_FILES_STR"
+    log_info()  { printf '%s[INFO]%s %s\n' "$BLUE" "$NC" "$*"; }
+    log_ok()    { printf '%s[OK]%s %s\n' "$GREEN" "$NC" "$*"; }
+    log_warn()  { printf '%s[WARN]%s %s\n' "$YELLOW" "$NC" "$*"; }
+    log_err()   { printf '%s[ERR]%s %s\n' "$RED" "$NC" "$*" >&2; }
 
-    # --- Helper Functions ---
-    # Extract the host folder (1st arg to mkNixosConfig) for a given hostname
-    get_flake_host_folder() {
-      local target_host="''${1:-$(hostname)}"
-      if [ -f "$FLAKE_NIX_PATH" ]; then
-        ${pkgs.gawk}/bin/awk -v host="$target_host" '
-          $1 == host && $2 == "=" && $3 == "mkNixosConfig" {
-            folder = $4; gsub(/[";]/, "", folder)
-            print folder; exit
-          }
-        ' "$FLAKE_NIX_PATH"
-      fi
-    }
-
-    # Extract the profile (2nd arg to mkNixosConfig) for a given hostname
-    get_flake_profile() {
-      local target_host="''${1:-$(hostname)}"
-      if [ -f "$FLAKE_NIX_PATH" ]; then
-        ${pkgs.gawk}/bin/awk -v host="$target_host" '
-          $1 == host && $2 == "=" && $3 == "mkNixosConfig" {
-            profile = $5; gsub(/[";]/, "", profile)
-            print profile; exit
-          }
-        ' "$FLAKE_NIX_PATH"
-      fi
-    }
-
-    verify_hostname() {
-      local current_hostname
-      current_hostname="$(hostname)"
-
-      if [ ! -f "$FLAKE_NIX_PATH" ]; then
-        echo "Error: Flake.nix not found at $FLAKE_NIX_PATH" >&2
-        exit 1
-      fi
-
-      # Verify that the current hostname exists as a key in nixosConfigurations
-      local host_folder
-      host_folder=$(get_flake_host_folder "$current_hostname")
-
-      if [ -z "$host_folder" ]; then
-        if ${pkgs.nix}/bin/nix eval "$PROJECT_DIR#nixosConfigurations" --apply "c: builtins.hasAttr \"$current_hostname\" c" 2>/dev/null | grep -q "true"; then
+    resolve_flake_dir() {
+      local candidate
+      for candidate in "''${NH_FLAKE:-}" "$CONFIGURED_FLAKE" "$HOME/workspace/Personales/CestilaNixOS" "$HOME/CestilaNixOS" "$HOME/my-cestilanixos"; do
+        if [[ -n "$candidate" && -f "$candidate/flake.nix" ]]; then
+          printf '%s\n' "$candidate"
           return 0
         fi
-        echo "Error: Hostname '$current_hostname' not found in nixosConfigurations in $FLAKE_NIX_PATH" >&2
-        echo "" >&2
-        echo "Available configurations:" >&2
-        ${pkgs.gawk}/bin/awk '
-          $2 == "=" && $3 == "mkNixosConfig" { print "  " $1 }
-        ' "$FLAKE_NIX_PATH" >&2
-        echo "" >&2
-        echo "Hint: Run 'cnixcli update-host' to register this host" >&2
-        echo "      or manually edit $FLAKE_NIX_PATH" >&2
-        exit 1
-      fi
+      done
+      log_err "Could not locate CestilaNixOS flake (set NH_FLAKE or cestila.identity.flakePath)."
+      exit 1
+    }
 
-      # Check if host folder exists
-      local folder="$PROJECT_DIR/hosts/$host_folder"
-      if [ ! -d "$folder" ]; then
-        echo "Error: Host folder not found: $folder" >&2
-        echo "Hint: Run 'cnixcli add-host' to create a new host configuration" >&2
+    PROJECT_DIR="$(resolve_flake_dir)"
+    FLAKE_URI="git+file://$PROJECT_DIR"
+    CURRENT_HOST="$(hostname -s 2>/dev/null || echo "$DEFAULT_HOST")"
+
+    resolve_host() {
+      local requested="''${1:-}"
+      if [[ -n "$requested" ]]; then
+        printf '%s\n' "$requested"
+      else
+        printf '%s\n' "$CURRENT_HOST"
+      fi
+    }
+
+    list_flake_hosts() {
+      nix eval --json "$FLAKE_URI#nixosConfigurations" --apply builtins.attrNames | ${pkgs.jq}/bin/jq -r '.[]'
+    }
+
+    verify_host_exists() {
+      local target="$1"
+      if ! list_flake_hosts | ${pkgs.gnugrep}/bin/grep -Fxq "$target"; then
+        log_err "Host '$target' is not declared in $PROJECT_DIR/flake.nix."
+        log_info "Available configurations:"
+        list_flake_hosts | sed 's/^/  - /' >&2
         exit 1
       fi
     }
 
-    print_help() {
-      echo "CestilaNixOS CLI Utility -- version $VERSION"
-      echo ""
-      echo "Usage: cnixcli [command] [options]"
-      echo ""
-      echo "Commands:"
-      echo "  switch, rebuild - Rebuild the NixOS system configuration and activate it."
-      echo "  boot, rebuild-boot - Rebuild and set as boot default (activates on next restart)."
-      echo "  clean, cleanup  - Clean up old system generations. Can specify a number to keep."
-      echo "  info, diag      - Create a system diagnostic report (saved to ~/diag.txt)."
-      echo "  list-gens       - List user and system generations."
-      echo "  trim            - Trim filesystems to improve SSD performance."
-      echo "  update          - Update the flake and rebuild the system."
-      echo "  update-host     - Auto set host and profile in flake.nix."
-      echo "                    (Opt: cnixcli update-host [hostname] [profile])"
-      echo ""
-      echo "Options for rebuild, rebuild-boot, and update commands:"
-      echo "  --dry, -n       - Show what would be done without doing it"
-      echo "  --ask, -a       - Ask for confirmation before proceeding"
-      echo "  --cores N       - Limit build to N cores (useful for VMs)"
-      echo "  --verbose, -v   - Show verbose output"
-      echo "  --no-nom        - Don't use nix-output-monitor"
-      echo ""
-      echo "Doom Emacs:"
-      echo "  doom install    - Install Doom Emacs using get-doom script."
-      echo "  doom status     - Check if Doom Emacs is installed."
-      echo "  doom remove     - Remove Doom Emacs installation."
-      echo "  doom update     - Update Doom Emacs (runs doom sync)."
-      echo ""
-      echo "  help            - Show this help message."
-    }
-
-    handle_backups() {
-      if [ ''${#BACKUP_FILES[@]} -eq 0 ]; then
-        echo "No backup files configured to check."
-        return
-      fi
-
-      echo "Checking for backup files to remove..."
-      for file_path in "''${BACKUP_FILES[@]}"; do
-        full_path="$HOME/$file_path"
-        if [ -f "$full_path" ]; then
-          echo "Removing stale backup file: $full_path"
-          rm "$full_path"
+    cleanup_backups() {
+      local f target
+      for f in "''${BACKUP_FILES[@]}"; do
+        target="$HOME/$f"
+        if [[ -e "$target" ]]; then
+          rm -f "$target"
+          log_info "Removed stale backup file: $target"
         fi
       done
     }
 
-    detect_gpu_profile() {
-      local detected_profile=""
-      local has_nvidia=false
-      local has_intel=false
-      local has_amd=false
-      local has_vm=false
-      # Prefer hypervisor detection first to avoid misclassifying VMs as AMD
-      if ${pkgs.systemd}/bin/systemd-detect-virt -q; then
-        echo "vm"
-        return
-      fi
-
-      if ${pkgs.pciutils}/bin/lspci &> /dev/null; then # Check if lspci is available
-        if ${pkgs.pciutils}/bin/lspci -nn | ${pkgs.gnugrep}/bin/grep -qi 'vga\|3d\|display'; then
-          while read -r line; do
-            if echo "$line" | ${pkgs.gnugrep}/bin/grep -Eq '\[10de:'; then
-              has_nvidia=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -Eq '\[1002:'; then
-              has_amd=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -Eq '\[8086:'; then
-              has_intel=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -Eq '\[(1af4|15ad|80ee|1b36|1414|1234|1013):'; then
-              has_vm=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -qi 'nvidia'; then
-              has_nvidia=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -qi 'amd\|ati\|advanced micro devices'; then
-              has_amd=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -qi 'intel'; then
-              has_intel=true
-            elif echo "$line" | ${pkgs.gnugrep}/bin/grep -qi 'virtio\|vmware\|virtualbox\|qxl\|hyper-v\|microsoft corporation\|parallels\|qemu\|bochs\|cirrus\|svga\|virtual'; then
-              has_vm=true
-            fi
-          done < <(${pkgs.pciutils}/bin/lspci -nn | ${pkgs.gnugrep}/bin/grep -i 'vga\|3d\|display')
-
-          if $has_vm; then
-            detected_profile="vm"
-          elif $has_nvidia && $has_intel; then
-            detected_profile="nvidia-laptop"
-          elif $has_nvidia && $has_amd; then
-            detected_profile="amd-hybrid"
-          elif $has_nvidia; then
-            detected_profile="nvidia"
-          elif $has_amd; then
-            detected_profile="amd"
-          elif $has_intel; then
-            detected_profile="intel"
-          fi
-        fi
-      else
-        echo "Warning: lspci command not found. Cannot auto-detect GPU profile." >&2
-      fi
-      echo "$detected_profile" # Return the detected profile
+    cmd_hosts() {
+      log_info "Declared NixOS configurations in $PROJECT_DIR:"
+      nix eval --json "$FLAKE_URI#nixosConfigurations" \
+        --apply 'cfgs: builtins.mapAttrs (_: c: { shell = c.config.cestila.desktop.shell; displayManager = c.config.cestila.desktop.displayManager; }) cfgs' \
+        | ${pkgs.jq}/bin/jq -r 'to_entries[] | "  \(.key | . + (" " * (20 - length))) shell=\(.value.shell) dm=\(.value.displayManager)"'
     }
 
-    # --- Helper function to parse additional arguments ---
-    parse_nh_args() {
-      local args_string=""
-      local options_selected=()
-      shift # Remove the main command (rebuild, rebuild-boot, update)
+    cmd_info() {
+      printf '%sCestilaNixOS Status%s\n' "$BOLD" "$NC"
+      printf '  Host:           %s (fallback=%s, profile=%s)\n' "$CURRENT_HOST" "$DEFAULT_HOST" "$DEFAULT_PROFILE"
+      printf '  Flake path:     %s\n' "$PROJECT_DIR"
+      if command -v cshell >/dev/null 2>&1; then
+        printf '\n'
+        cshell status || true
+      fi
+      printf '\n'
+      cmd_hosts
+    }
 
+    cmd_eval() {
+      local target="''${1:-all}"
+      if [[ "$target" == "all" ]]; then
+        local h drv
+        while IFS= read -r h; do
+          drv=$(nix eval --raw "$FLAKE_URI#nixosConfigurations.$h.config.system.build.toplevel.drvPath")
+          log_ok "$h -> $drv"
+        done < <(list_flake_hosts)
+      else
+        verify_host_exists "$target"
+        local drv
+        drv=$(nix eval --raw "$FLAKE_URI#nixosConfigurations.$target.config.system.build.toplevel.drvPath")
+        log_ok "$target -> $drv"
+      fi
+    }
+
+    cmd_dry_run() {
+      local target
+      target="$(resolve_host "''${1:-}")"
+      verify_host_exists "$target"
+      log_info "Running dry-run for '$target'..."
+      nix build --dry-run "$FLAKE_URI#nixosConfigurations.$target.config.system.build.toplevel"
+    }
+
+    cmd_diff() {
+      local target tmpdir
+      target="$(resolve_host "''${1:-}")"
+      verify_host_exists "$target"
+      tmpdir="$(mktemp -d)"
+      trap 'rm -rf "$tmpdir"' EXIT
+      log_info "Building '$target' without activating..."
+      nix build -o "$tmpdir/result" "$FLAKE_URI#nixosConfigurations.$target.config.system.build.toplevel"
+      ${pkgs.nvd}/bin/nvd diff /run/current-system "$tmpdir/result"
+    }
+
+    run_nh_os() {
+      local action="$1"
+      shift
+      local target=""
+      local -a nh_args=()
       while [[ $# -gt 0 ]]; do
-        case $1 in
-          --dry|-n)
-            args_string="$args_string --dry"
-            options_selected+=("dry run mode (showing what would be done)")
-            shift
-            ;;
-          --ask|-a)
-            args_string="$args_string --ask"
-            options_selected+=("confirmation prompts enabled")
-            shift
-            ;;
-          --cores)
-            if [[ -n $2 && $2 =~ ^[0-9]+$ ]]; then
-              args_string="$args_string -- --cores $2"
-              options_selected+=("limited to $2 CPU cores")
-              shift 2
-            else
-              echo "Error: --cores requires a numeric argument" >&2
-              exit 1
-            fi
-            ;;
-          --verbose|-v)
-            args_string="$args_string --verbose"
-            options_selected+=("verbose output enabled")
-            shift
-            ;;
-          --no-nom)
-            args_string="$args_string --no-nom"
-            options_selected+=("nix-output-monitor disabled")
-            shift
-            ;;
+        case "$1" in
           --)
             shift
-            args_string="$args_string -- $*"
-            options_selected+=("additional arguments: $*")
+            nh_args+=("--" "$@")
             break
             ;;
           -*)
-            echo "Warning: Unknown flag '$1' - passing through to nh" >&2
-            args_string="$args_string $1"
-            options_selected+=("unknown flag '$1' passed through")
+            nh_args+=("$1")
             shift
             ;;
           *)
-            echo "Error: Unexpected argument '$1'" >&2
-            exit 1
+            if [[ -z "$target" ]]; then
+              target="$1"
+            else
+              nh_args+=("$1")
+            fi
+            shift
             ;;
         esac
       done
-
-      # Print friendly confirmation of selected options to stderr so it doesn't interfere with return value
-      if [[ ''${#options_selected[@]} -gt 0 ]]; then
-        echo "Options selected:" >&2
-        for option in "''${options_selected[@]}"; do
-          echo "  ✓ $option" >&2
-        done
-        echo >&2
-      fi
-
-      # Return only the args string
-      echo "$args_string"
+      target="$(resolve_host "$target")"
+      verify_host_exists "$target"
+      cleanup_backups
+      log_info "Running: nh os $action $PROJECT_DIR -H $target ''${nh_args[*]}"
+      nh os "$action" "$PROJECT_DIR" -H "$target" "''${nh_args[@]}"
     }
 
-    # --- Main Logic ---
-    CURRENT_HOSTNAME="$(hostname)"
-    PROFILE="$(get_flake_profile "$CURRENT_HOSTNAME")"
-    HOST_FOLDER="$(get_flake_host_folder "$CURRENT_HOSTNAME")"
-    if [ -z "$PROFILE" ]; then
-      PROFILE="$PROFILE_DEFAULT"
-    fi
-    if [ "$#" -eq 0 ]; then
-      echo "Error: No command provided." >&2
-      print_help
-      exit 1
-    fi
+    cmd_update() {
+      local first="''${1:-}"
+      if [[ -n "$first" && "$first" != -* ]]; then
+        log_info "Updating single flake input '$first'..."
+        nix flake update "$first" --flake "$PROJECT_DIR"
+        cmd_dry_run "$CURRENT_HOST"
+      else
+        local target
+        target="$(resolve_host "")"
+        verify_host_exists "$target"
+        cleanup_backups
+        nh os switch --update "$PROJECT_DIR" -H "$target" "$@"
+      fi
+    }
 
-    case "$1" in
-      clean|cleanup)
-        echo "Warning! This will remove old generations of your system."
-        read -p "How many generations to keep (default: all)? " keep_count
+    cmd_list_gens() {
+      nixos-rebuild list-generations
+    }
 
-        if [ -z "$keep_count" ]; then
-          read -p "This will remove all but the current generation. Continue (y/N)? " -n 1 -r
-          echo
-          if [[ $REPLY =~ ^[Yy]$ ]]; then
-            ${pkgs.nh}/bin/nh clean all -v
+    cmd_trim() {
+      local keep="''${1:-5}"
+      nh clean all --keep "$keep"
+    }
+
+    cmd_clean() {
+      nh clean all --keep-since 7d --keep 5
+      nix-store --optimise
+    }
+
+    cmd_doom() {
+      local action="''${1:-status}"
+      local target="$CURRENT_HOST"
+      local enabled
+      enabled=$(nix eval --json "$FLAKE_URI#nixosConfigurations.$target.config.cestila.editors.doomEmacs.enable" 2>/dev/null || echo "false")
+
+      case "$action" in
+        status)
+          printf 'Doom Emacs Nix option (cestila.editors.doomEmacs.enable on %s): %s\n' "$target" "$enabled"
+          if [[ -x "$HOME/.config/emacs/bin/doom" ]]; then
+            "$HOME/.config/emacs/bin/doom" version || true
           else
-            echo "Cleanup cancelled."
+            log_info "Doom repository not cloned yet at ~/.config/emacs"
           fi
-        else
-          read -p "This will keep the last $keep_count generations. Continue (y/N)? " -n 1 -r
-          echo
-          if [[ $REPLY =~ ^[Yy]$ ]]; then
-            ${pkgs.nh}/bin/nh clean all -k "$keep_count" -v
-          else
-            echo "Cleanup cancelled."
-          fi
-        fi
-
-        LOG_DIR="$HOME/cnixcli-cleanup-logs"
-        mkdir -p "$LOG_DIR"
-        LOG_FILE="$LOG_DIR/cnixcli-cleanup-$(${pkgs.coreutils}/bin/date +%Y-%m-%d_%H-%M-%S).log"
-        echo "Cleaning up old log files..." >> "$LOG_FILE"
-        ${pkgs.findutils}/bin/find "$LOG_DIR" -type f -mtime +3 -name "*.log" -delete >> "$LOG_FILE" 2>&1
-        echo "Cleanup process logged to $LOG_FILE"
-        ;;
-      info|diag)
-        echo "Generating system diagnostic report..."
-        ${pkgs.inxi}/bin/inxi --full > "$HOME/diag.txt"
-        echo "Diagnostic report saved to $HOME/diag.txt"
-        ;;
-      help)
-        print_help
-        ;;
-      list-gens)
-        echo "--- User Generations ---"
-        ${pkgs.nix}/bin/nix-env --list-generations || echo "Could not list user generations."
-        echo ""
-        echo "--- System Generations ---"
-        ${pkgs.nix}/bin/nix profile history --profile /nix/var/nix/profiles/system || echo "Could not list system generations."
-        ;;
-      switch|rebuild)
-        verify_hostname
-        handle_backups
-
-        # Parse additional arguments
-        extra_args=$(parse_nh_args "$@")
-
-        echo "Starting NixOS rebuild for host: $(${pkgs.nettools}/bin/hostname)"
-        if eval "${pkgs.nh}/bin/nh os switch '$PROJECT_DIR' --diff always --hostname '$CURRENT_HOSTNAME' $extra_args"; then
-          echo "Rebuild finished successfully"
-        else
-          echo "Rebuild Failed" >&2
-          exit 1
-        fi
-        ;;
-      boot|rebuild-boot)
-        verify_hostname
-        handle_backups
-
-        # Parse additional arguments
-        extra_args=$(parse_nh_args "$@")
-
-        echo "Starting NixOS rebuild (boot) for host: $(${pkgs.nettools}/bin/hostname)"
-        echo "Note: Configuration will be activated on next reboot"
-        if eval "${pkgs.nh}/bin/nh os boot '$PROJECT_DIR' --diff always --hostname '$CURRENT_HOSTNAME' $extra_args"; then
-          echo "Rebuild-boot finished successfully"
-          echo "New configuration set as boot default - restart to activate"
-        else
-          echo "Rebuild-boot Failed" >&2
-          exit 1
-        fi
-        ;;
-      trim)
-        echo "Running 'sudo fstrim -v /' may take a few minutes and impact system performance."
-        read -p "Enter (y/Y) to run now or enter to exit (y/N): " -n 1 -r
-        echo # move to a new line
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-          echo "Running fstrim..."
-          sudo ${pkgs.util-linux}/bin/fstrim -v /
-          echo "fstrim complete."
-        else
-          echo "Trim operation cancelled."
-        fi
-        ;;
-      update)
-        verify_hostname
-        handle_backups
-
-        # Parse additional arguments
-        extra_args=$(parse_nh_args "$@")
-
-        echo "Updating flake and rebuilding system for host: $(${pkgs.nettools}/bin/hostname)"
-        if eval "${pkgs.nh}/bin/nh os switch '$PROJECT_DIR' --diff always --hostname '$CURRENT_HOSTNAME' --update $extra_args"; then
-          echo "Update and rebuild finished successfully"
-        else
-          echo "Update and rebuild Failed" >&2
-          exit 1
-        fi
-        ;;
-      update-host)
-        target_hostname=""
-        target_profile=""
-        target_host_folder=""
-
-        if [ "$#" -eq 3 ]; then # cnixcli update-host <hostname> <profile>
-          target_hostname="$2"
-          target_profile="$3"
-        elif [ "$#" -eq 1 ]; then # cnixcli update-host (auto-detect)
-          echo "Attempting to auto-detect hostname and GPU profile..."
-          target_hostname=$(${pkgs.nettools}/bin/hostname)
-          target_profile=$(detect_gpu_profile)
-
-          if [ -z "$target_profile" ]; then
-            echo "Error: Could not auto-detect a specific GPU profile. Please provide it manually." >&2
-            echo "Usage: cnixcli update-host [hostname] [profile]" >&2
+          ;;
+        install)
+          if [[ "$enabled" != "true" ]]; then
+            log_err "Enable Doom Emacs declaratively first in your host config:"
+            echo "  cestila.editors.doomEmacs.enable = true;"
             exit 1
           fi
-          echo "Auto-detected Hostname: $target_hostname"
-          echo "Auto-detected Profile: $target_profile"
-        else
-          echo "Error: Invalid number of arguments for 'update-host'." >&2
-          echo "Usage: cnixcli update-host [hostname] [profile]" >&2
-          exit 1
-        fi
-
-        # Determine the host folder — use existing one if the hostname is already registered, else use the hostname itself
-        target_host_folder=$(get_flake_host_folder "$target_hostname")
-        if [ -z "$target_host_folder" ]; then
-          target_host_folder="$target_hostname"
-        fi
-
-        echo "Updating $FLAKE_NIX_PATH..."
-
-        # Check if entry already exists in nixosConfigurations
-        if ${pkgs.gnugrep}/bin/grep -qE "^[[:space:]]*$target_hostname[[:space:]]*=" "$FLAKE_NIX_PATH"; then
-          # Update the existing line
-          ${pkgs.gnused}/bin/sed -i "s|^\([[:space:]]*\)$target_hostname[[:space:]]*=.*|\1$target_hostname = mkNixosConfig \"$target_host_folder\" \"$target_profile\";|" "$FLAKE_NIX_PATH"
-          echo "Successfully updated '$target_hostname' to profile '$target_profile' (host folder: $target_host_folder)"
-        else
-          # Add a new entry before the closing }; of nixosConfigurations
-          ${pkgs.gnused}/bin/sed -i "/nixosConfigurations[[:space:]]*=[[:space:]]*{/,/};/ { /};/ i\\      $target_hostname = mkNixosConfig \"$target_host_folder\" \"$target_profile\";" "}" "$FLAKE_NIX_PATH"
-          echo "Successfully added '$target_hostname' with profile '$target_profile' (host folder: $target_host_folder)"
-        fi
-
-        echo "Flake.nix updated successfully!"
-        ;;
-      add-host)
-        hostname=""
-        profile_arg=""
-
-        if [ "$#" -ge 2 ]; then
-          hostname="$2"
-        fi
-        if [ "$#" -eq 3 ]; then
-          profile_arg="$3"
-        fi
-
-        if [ -z "$hostname" ]; then
-          read -p "Enter the new hostname: " hostname
-        fi
-
-        if [ -d "$PROJECT_DIR/hosts/$hostname" ]; then
-          echo "Error: Host folder '$hostname' already exists." >&2
-          exit 1
-        fi
-
-        echo "Copying default host configuration..."
-        ${pkgs.coreutils}/bin/cp -r "$PROJECT_DIR/hosts/default" "$PROJECT_DIR/hosts/$hostname"
-
-        detected_profile=""
-        if [[ -n "$profile_arg" && "$profile_arg" =~ ^(intel|amd|nvidia|nvidia-laptop|amd-hybrid|vm)$ ]]; then
-          detected_profile="$profile_arg"
-        else
-          echo "Detecting GPU profile..."
-          detected_profile=$(detect_gpu_profile)
-          echo "Detected GPU profile: $detected_profile"
-          read -p "Is this correct? (y/n) " -n 1 -r
-          echo
-          if [[ $REPLY =~ ^[Nn]$ ]]; then
-            read -p "Enter the correct profile (intel, amd, nvidia, nvidia-laptop, amd-hybrid, vm): " new_profile
-            while [[ ! "$new_profile" =~ ^(intel|amd|nvidia|nvidia-laptop|amd-hybrid|vm)$ ]]; do
-              echo "Invalid profile. Please enter one of the following: intel, amd, nvidia, nvidia-laptop, amd-hybrid, vm"
-              read -p "Enter the correct profile: " new_profile
-            done
-            detected_profile=$new_profile
-          fi
-        fi
-
-        echo "Setting profile to '$detected_profile'..."
-        ${pkgs.gnused}/bin/sed -i "s/profile = .*/profile = \"$detected_profile\";/" "$PROJECT_DIR/hosts/$hostname/default.nix"
-
-        # Add the new host entry to nixosConfigurations in flake.nix
-        ${pkgs.gnused}/bin/sed -i "/nixosConfigurations[[:space:]]*=[[:space:]]*{/,/};/ { /};/ i\\      $hostname = mkNixosConfig \"$hostname\" \"$detected_profile\";" "}" "$FLAKE_NIX_PATH"
-        echo "Added '$hostname' to nixosConfigurations in flake.nix"
-
-        read -p "Generate new hardware.nix? (y/n) " -n 1 -r
-        echo
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-          echo "Generating hardware.nix..."
-          sudo nixos-generate-config --show-hardware-config > "$PROJECT_DIR/hosts/$hostname/hardware.nix"
-          echo "hardware.nix generated."
-        fi
-
-        echo "Adding new host to git..."
-        ${pkgs.git}/bin/git -C "$PROJECT_DIR" add .
-        echo "hostname: $hostname added"
-        ;;
-      del-host)
-        hostname=""
-        if [ "$#" -eq 2 ]; then
-          hostname="$2"
-        else
-          read -p "Enter the hostname to delete: " hostname
-        fi
-
-        if [ ! -d "$PROJECT_DIR/hosts/$hostname" ]; then
-          echo "Error: Host '$hostname' does not exist." >&2
-          exit 1
-        fi
-
-        read -p "Are you sure you want to delete the host '$hostname'? (y/N) " -n 1 -r
-        echo
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-          echo "Deleting host '$hostname'..."
-          ${pkgs.coreutils}/bin/rm -rf "$PROJECT_DIR/hosts/$hostname"
-          # Remove the entry from nixosConfigurations in flake.nix
-          ${pkgs.gnused}/bin/sed -i "/^[[:space:]]*$hostname[[:space:]]*=[[:space:]]*mkNixosConfig/d" "$FLAKE_NIX_PATH"
-          ${pkgs.git}/bin/git -C "$PROJECT_DIR" add .
-          echo "hostname: $hostname removed from hosts/ and flake.nix"
-        else
-          echo "Deletion cancelled."
-        fi
-        ;;
-      doom)
-        if [ "$#" -lt 2 ]; then
-          echo "Error: doom command requires a subcommand." >&2
-          echo "Usage: cnixcli doom [install|status|remove|update]" >&2
-          exit 1
-        fi
-
-        # Ensure we're acting on a valid host and we can locate variables.nix
-        verify_hostname
-        current_hostname="$(hostname)"
-        doom_host_folder=$(get_flake_host_folder "$current_hostname")
-        host_vars_file="$PROJECT_DIR/hosts/$doom_host_folder/variables.nix"
-
-        if [ ! -f "$host_vars_file" ]; then
-          echo "Error: Host variables file not found: $host_vars_file" >&2
-          echo "Please ensure your host folder exists and contains variables.nix." >&2
-          exit 1
-        fi
-
-        is_doom_enabled() {
-          # Return 0 if doomEmacsEnable = true; appears (ignoring leading spaces)
-          ${pkgs.gnugrep}/bin/grep -Eq '^[[:space:]]*doomEmacsEnable[[:space:]]*=[[:space:]]*true[[:space:]]*;' "$host_vars_file"
-        }
-
-        ensure_doom_enabled() {
-          # If the variable is present but false, flip it; if missing, append it
-          if ${pkgs.gnugrep}/bin/grep -Eq '^[[:space:]]*doomEmacsEnable[[:space:]]*=' "$host_vars_file"; then
-            ${pkgs.gnused}/bin/sed -i 's/^[[:space:]]*doomEmacsEnable[[:space:]]*=.*/  doomEmacsEnable = true;/' "$host_vars_file"
+          if command -v get-doom >/dev/null 2>&1; then
+            get-doom
           else
-            echo "" >> "$host_vars_file"
-            echo "  # Enabled by cnixcli doom on $(date)" >> "$host_vars_file"
-            echo "  doomEmacsEnable = true;" >> "$host_vars_file"
-          fi
-        }
-
-        doom_subcommand="$2"
-        case "$doom_subcommand" in
-          install)
-            if ! is_doom_enabled; then
-              echo "✗ Doom Emacs is disabled for host '$current_hostname' (doomEmacsEnable = false)." >&2
-              echo "To enable, set doomEmacsEnable = true; in:" >&2
-              echo "  $host_vars_file" >&2
-              echo "and rebuild your system before installing Doom." >&2
-              echo
-              read -p "Enable Doom for this host now and rebuild? (y/N) " -n 1 -r
-              echo
-              if [[ $REPLY =~ ^[Yy]$ ]]; then
-                echo "Enabling Doom Emacs in $host_vars_file..."
-                ensure_doom_enabled
-                echo "Rebuilding system so user modules are applied..."
-                if ${pkgs.nh}/bin/nh os switch --diff always --hostname "$current_hostname"; then
-                  echo "Rebuild complete. Proceeding with Doom installation."
-                else
-                  echo "Error: Rebuild failed. Please fix the build and re-run 'cnixcli doom install'." >&2
-                  exit 1
-                fi
-              else
-                echo "Aborting. Please enable doomEmacsEnable and rebuild before installing." >&2
-                exit 1
-              fi
-            fi
-            echo "Installing Doom Emacs..."
-            ${get-doom-script}/bin/get-doom
-            ;;
-          status)
-            if [ -x "$HOME/.emacs.d/bin/doom" ] && [ -f "$HOME/.emacs.d/core/doom.el" ]; then
-              echo "✔ Doom Emacs appears installed at $HOME/.emacs.d"
-              if [ -f "$HOME/.doom.d/init.el" ]; then
-                echo "  • User config found: $HOME/.doom.d/init.el"
-              else
-                echo "  • Warning: User config (~/.doom.d) not found"
-              fi
-              echo "Version information:"
-              "$HOME/.emacs.d/bin/doom" version 2>/dev/null || echo "Could not get version information"
-            else
-              if [ -d "$HOME/.emacs.d" ]; then
-                if [ -z "$(ls -A "$HOME/.emacs.d" 2>/dev/null)" ]; then
-                  echo "✗ Found empty ~/.emacs.d (not a valid Doom installation)"
-                else
-                  echo "✗ ~/.emacs.d exists but Doom was not detected"
-                fi
-              else
-                echo "✗ Doom Emacs is not installed"
-              fi
-              echo "Run 'cnixcli doom install' to install it"
-            fi
-            ;;
-          remove)
-            if [ ! -d "$HOME/.emacs.d" ]; then
-              echo "Doom Emacs is not installed"
-              exit 0
-            fi
-
-            echo "Warning: This will completely remove Doom Emacs and all your configuration!"
-            read -p "Are you sure you want to continue? (y/N) " -n 1 -r
-            echo
-            if [[ $REPLY =~ ^[Yy]$ ]]; then
-              echo "Removing Doom Emacs..."
-              ${pkgs.coreutils}/bin/rm -rf "$HOME/.emacs.d"
-              echo "✔ Doom Emacs has been removed"
-            else
-              echo "Removal cancelled"
-            fi
-            ;;
-          update)
-            if [ ! -x "$HOME/.emacs.d/bin/doom" ] || [ ! -f "$HOME/.emacs.d/core/doom.el" ]; then
-              echo "Error: Doom Emacs is not installed correctly. Run 'cnixcli doom install' first." >&2
-              exit 1
-            fi
-
-            echo "Updating Doom Emacs..."
-            "$HOME/.emacs.d/bin/doom" sync
-            echo "✔ Doom Emacs update complete"
-            ;;
-          *)
-            echo "Error: Invalid doom subcommand '$doom_subcommand'" >&2
-            echo "Usage: cnixcli doom [install|status|remove|update]" >&2
+            log_err "get-doom script not found in PATH (run switch/rebuild first)."
             exit 1
-            ;;
-        esac
-        ;;
+          fi
+          ;;
+        update)
+          if [[ -x "$HOME/.config/emacs/bin/doom" ]]; then
+            "$HOME/.config/emacs/bin/doom" upgrade
+          else
+            log_err "Doom Emacs not installed at ~/.config/emacs"
+            exit 1
+          fi
+          ;;
+        remove)
+          log_info "Remove ~/.config/emacs manually and set cestila.editors.doomEmacs.enable = false; in your host config."
+          ;;
+        *)
+          log_err "Unknown doom action '$action'. Use: status | install | update | remove"
+          exit 1
+          ;;
+      esac
+    }
+
+    print_help() {
+      cat <<'EOF'
+cnixcli v2 - CestilaNixOS Workflow CLI
+
+Usage: cnixcli <command> [args]
+
+System Lifecycle:
+  switch | rebuild [host] [-- <nh args>]   Build & activate NixOS configuration
+  test [host] [-- <nh args>]               Activate temporarily without boot entry
+  boot | rebuild-boot [host] [-- <nh args>] Build & set as next boot default
+  diff [host]                              Build without activating and run nvd diff
+  dry-run [host]                           Preview binary cache fetches vs builds
+  eval | check [host|all]                  Evaluate host (or all hosts) via nix eval
+  update [input] [-- <nh args>]            Update one flake input + dry-run, or nh switch --update
+  list-gens                                List system generations
+  trim [keep]                              Keep last N generations (default: 5)
+  clean | cleanup                          Clean generations (>7d, keep 5) & optimise store
+
+Inspection & Tools:
+  info | diag                              Show host, flake path, shell status & hosts
+  hosts                                    List declared NixOS configs & desktop shells
+  shell [list|status|switch|restart ...]   Delegate to cshell live shell switcher
+  doom [status|install|update|remove]      Manage Doom Emacs state
+  help | -h | --help                       Show this help message
+EOF
+    }
+
+    case "''${1:-help}" in
+      info|diag)         cmd_info ;;
+      hosts)             cmd_hosts ;;
+      eval|check)        shift; cmd_eval "''${1:-all}" ;;
+      dry-run)           shift; cmd_dry_run "''${1:-}" ;;
+      diff)              shift; cmd_diff "''${1:-}" ;;
+      test)              shift; run_nh_os test "$@" ;;
+      switch|rebuild)    shift; run_nh_os switch "$@" ;;
+      boot|rebuild-boot) shift; run_nh_os boot "$@" ;;
+      update)            shift; cmd_update "$@" ;;
+      shell)             shift; exec cshell "$@" ;;
+      list-gens)         cmd_list_gens ;;
+      trim)              shift; cmd_trim "''${1:-5}" ;;
+      clean|cleanup)     cmd_clean ;;
+      doom)              shift; cmd_doom "''${1:-status}" ;;
+      help|-h|--help)    print_help ;;
       *)
-        echo "Error: Invalid command '$1'" >&2
-        print_help
+        log_err "Unknown command: $1"
+        print_help >&2
         exit 1
         ;;
     esac
   '';
-  zcli = pkgs.writeShellScriptBin "zcli" ''
-    #!${pkgs.bash}/bin/bash
-    echo "[DEPRECATED] 'zcli' is deprecated; using 'cnixcli'" >&2
-    exec ${cnixcli}/bin/cnixcli "$@"
+
+  zcliCompat = pkgs.writeShellScriptBin "zcli" ''
+    echo "WARNING: 'zcli' is deprecated. Use 'cnixcli' instead." >&2
+    exec ${cnixcliBin}/bin/cnixcli "$@"
   '';
 in
   pkgs.symlinkJoin {
-    name = "cnixcli-wrapper";
-    paths = [cnixcli zcli];
+    name = "cnixcli";
+    paths = [cnixcliBin zcliCompat];
   }

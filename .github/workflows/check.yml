@@ -1,0 +1,45 @@
+name: Flake Check
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Cache Nix store
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Verify flake.lock hygiene (single nixpkgs & home-manager)
+        run: |
+          nixpkgs_count=$(jq '[.nodes | to_entries[] | select(.value.locked.repo? == "nixpkgs")] | length' flake.lock)
+          hm_count=$(jq '[.nodes | to_entries[] | select(.value.locked.repo? == "home-manager")] | length' flake.lock)
+          echo "nixpkgs lock nodes: $nixpkgs_count, home-manager lock nodes: $hm_count"
+          test "$nixpkgs_count" -eq 1
+          test "$hm_count" -eq 1
+
+      - name: Evaluate all NixOS configurations and devShell
+        run: |
+          for cfg in cestila-note intel amd nvidia nvidia-laptop amd-nvidia-hybrid vm oem; do
+            echo "Evaluating $cfg..."
+            nix eval --raw ".#nixosConfigurations.$cfg.config.system.build.toplevel.drvPath"
+            echo ""
+          done
+          nix eval --raw ".#devShells.x86_64-linux.default.drvPath"
+          echo ""
+
+      - name: Lint Nix options and Phase 4 modules
+        run: |
+          nix develop -c statix check modules/options
+          nix develop -c statix check modules/core/sops.nix
+          nix develop -c deadnix --fail modules/options modules/core/sops.nix
+          nix develop -c alejandra --check modules/options modules/core/sops.nix modules/core/homestudio.nix modules/core/flatpak.nix modules/core/security.nix modules/core/network.nix modules/core/services.nix modules/core/cachix.nix

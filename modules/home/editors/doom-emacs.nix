@@ -1,27 +1,36 @@
-{pkgs, ...}: {
-  home.packages = with pkgs; [
-    emacs-pgtk
-    emacsPackages.npm
-    git
-    lazygit
-    ripgrep
-    libtool
-    cmake
-    gcc
-    gnumake
-    sqlite
-    pkg-config
-    # Spell checking
-    hunspell
-    hunspellDicts.en_US
-    hunspellDicts.en_AU
-    hunspellDicts.es_ES
-    # LSP servers
-    clang-tools # C/C++ LSP
-    nil # Nix LSP
-  ];
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}: let
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
+in {
+  config = lib.mkIf cfg.editors.doomEmacs.enable {
+    home.packages = optLib.filterPackages cfg.packages.exclude (with pkgs; [
+      emacs-pgtk
+      emacsPackages.npm
+      git
+      lazygit
+      ripgrep
+      libtool
+      cmake
+      gcc
+      gnumake
+      sqlite
+      pkg-config
+      # Spell checking
+      hunspell
+      hunspellDicts.en_US
+      hunspellDicts.en_AU
+      hunspellDicts.es_ES
+      # LSP servers
+      clang-tools # C/C++ LSP
+      nil # Nix LSP
+    ]);
 
-  home.file.".doom.d/init.el".text = ''
+    home.file.".doom.d/init.el".text = ''
     ;;; init.el -*- lexical-binding: t; -*-
 
     (doom!
@@ -162,4 +171,5 @@
     ;; Git-related packages
     (package! git-timemachine)
   '';
+  };
 }

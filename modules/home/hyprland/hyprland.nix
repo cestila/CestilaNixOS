@@ -1,16 +1,57 @@
 {
-  host,
   config,
   pkgs,
   lib,
-  vars, ...
+  osConfig,
+  ...
 }: let
-  extraMonitorSettings = vars.extraMonitorSettings or "";
-  keyboardLayout = vars.keyboardLayout or "us";
-  keyboardVariant = vars.keyboardVariant or "";
-  stylixImage = vars.stylixImage or null;
-  barChoice = vars.barChoice or "";
-  isCestila = barChoice == "cestila-shell" || barChoice == "cestila";
+  cfg = osConfig.cestila;
+  optLib = import ../../options/lib.nix {inherit lib;};
+  keyboardLayout = cfg.identity.keyboardLayout;
+  keyboardVariant = cfg.identity.keyboardVariant;
+  isCestila = cfg.desktop.shell == "cestila-shell";
+
+  configuredMonitors =
+    if cfg.desktop.hyprland.monitors != []
+    then cfg.desktop.hyprland.monitors
+    else if cfg.desktop.hyprland.extraMonitorSettings != ""
+    then optLib.parseMonitorLines cfg.desktop.hyprland.extraMonitorSettings
+    else [];
+
+  hasCatchAll = builtins.any (m: m.output == "") configuredMonitors;
+  monitors =
+    (lib.optional (!hasCatchAll) {
+      output = "";
+      mode = "preferred";
+      position = "auto";
+      scale = "auto";
+      transform = null;
+      mirror = null;
+      disable = false;
+    })
+    ++ configuredMonitors;
+
+  formatScale = s: let
+    str = toString s;
+  in
+    if builtins.match "^[0-9]+(\\.[0-9]+)?$" str != null
+    then str
+    else ''"${str}"'';
+
+  formatMonitor = m:
+    if m.disable
+    then ''
+      hl.monitor({
+          output = "${m.output}",
+          disabled = true,
+      })''
+    else ''
+      hl.monitor({
+          output = "${m.output}",
+          mode = "${m.mode}",
+          position = "${m.position}",
+          scale = ${formatScale m.scale},${lib.optionalString (m.transform != null) "\n    transform = ${toString m.transform},"}${lib.optionalString (m.mirror != null) "\n    mirror = \"${m.mirror}\","}
+      })'';
 
   # Treat only known US-based variants as implying layout = "us".
   usVariants = ["dvorak" "colemak" "workman" "intl" "us-intl" "altgr-intl"];
@@ -42,6 +83,7 @@
   hyprKbLayout = layoutFromVariant;
   hyprKbVariant = variantFinal;
 in {
+  config = lib.mkIf cfg.desktop.hyprland.enable {
   home.packages = with pkgs; [
     grim
     slurp
@@ -127,36 +169,10 @@ in {
     })
   '';
 
-  xdg.configFile."hypr/lua/monitors.lua".text = ''
-    -- Monitors Configuration
-    hl.monitor({
-        output = "",
-        mode = "preferred",
-        position = "auto",
-        scale = "auto",
-    })
-
-    hl.monitor({
-        output = "eDP-1",
-        mode = "1920x1080@60",
-        position = "auto",
-        scale = 1,
-    })
-
-    hl.monitor({
-        output = "HDMI-A-1",
-        mode = "1920x1080@60",
-        position = "auto",
-        scale = 1,
-    })
-
-    hl.monitor({
-        output = "Virtual-1",
-        mode = "1920x1080@60",
-        position = "auto",
-        scale = 1,
-    })
-  '';
+  xdg.configFile."hypr/lua/monitors.lua".text =
+    "-- Monitors Configuration\n"
+    + (lib.concatMapStringsSep "\n\n" formatMonitor monitors)
+    + "\n";
 
   xdg.configFile."hypr/lua/looknfeel.lua".text = ''
     -- Look and Feel Configuration
@@ -206,7 +222,6 @@ in {
             smart_split = false,
             default_split_ratio = 1.0,
             split_bias = 0,
-            special_scale_factor = 0.8,
         },
 
         master = {
@@ -229,8 +244,11 @@ in {
             follow_focus = true,
         },
 
-        misc = {
+        layers = {
             layers_hog_keyboard_focus = true,
+        },
+
+        misc = {
             initial_workspace_tracking = 0,
             mouse_move_enables_dpms = true,
             key_press_enables_dpms = true,
@@ -265,4 +283,5 @@ in {
         },
     })
   '';
+  };
 }

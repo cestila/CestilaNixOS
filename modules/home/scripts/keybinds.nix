@@ -1,67 +1,49 @@
 {pkgs}:
 pkgs.writeShellScriptBin "list-keybinds" ''
-  # check if rofi is already running
   if pidof rofi > /dev/null; then
     pkill rofi
   fi
 
-  msg='☣️ NOTE ☣️: Clicking with Mouse or Pressing ENTER will have NO function'
+  msg='NOTE: Clicking with Mouse or Pressing ENTER will have NO function'
+  BIND_LUA="''${XDG_CONFIG_HOME:-$HOME/.config}/hypr/lua/binds.lua"
 
-  # Parse keybind entries from the Nix config and format for rofi display
-  BIND_NIX="$HOME/CestilaNixOS/modules/home/hyprland/binds.nix"
-  if [[ -f "$BIND_NIX" ]]; then
+  if [[ -f "$BIND_LUA" ]]; then
     display_keybinds=$(
       ${pkgs.gawk}/bin/awk '
-        # Track when we enter any keybind array
-        /noctaliaBind/ { in_block = 1; next }
-        /rofiBind/ { in_block = 1; next }
-        /bindd[ ]*=/ && /\[/ { in_block = 1; next }
+        /^[[:space:]]*hl\.bind\(/ {
+          line = $0
+          sub(/^[[:space:]]*hl\.bind\(/, "", line)
+          split_idx = index(line, ", hl.dsp.")
+          if (split_idx == 0) next
 
-        in_block {
-          # Check for end of array
-          if (/^[ ]*\]/) {
-            in_block = 0
-            next
+          lhs = substr(line, 1, split_idx - 1)
+          rhs = substr(line, split_idx + 2)
+
+          gsub(/mod[[:space:]]*\.\.[[:space:]]*"/, "SUPER", lhs)
+          gsub(/"[[:space:]]*\.\.[[:space:]]*key/, "1..0", lhs)
+          gsub(/"/, "", lhs)
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", lhs)
+          gsub(/[[:space:]]+/, " ", lhs)
+
+          desc = ""
+          if (match(rhs, /hl\.dsp\.exec_cmd\("([^"]+)"\)/, cmd)) {
+            desc = cmd[1]
+          } else {
+            desc = rhs
+            sub(/^hl\.dsp\./, "", desc)
+            sub(/[[:space:]]*,[[:space:]]*\{.*$/, "", desc)
+            sub(/\(\)$/, "", desc)
           }
 
-          # Extract quoted string from line
-          if (match($0, /"([^"]+)"/, arr)) {
-            line = arr[1]
-
-            # Split by comma to get: mods, key, desc, action, params
-            n = split(line, parts, ",")
-            if (n >= 3) {
-              # Extract and trim each part
-              mods = parts[1]
-              key = parts[2]
-              desc = parts[3]
-
-              gsub(/^[ \t]+|[ \t]+$/, "", mods)
-              gsub(/^[ \t]+|[ \t]+$/, "", key)
-              gsub(/^[ \t]+|[ \t]+$/, "", desc)
-
-              # Build display keybind
-              if (mods != "" && key != "") {
-                display = mods " + " key
-                gsub(/\$modifier/, "SUPER", display)
-                gsub(/ +/, " ", display)
-
-                # Output: "KEYBIND: Description"
-                if (desc != "") {
-                  printf "%s: %s\n", display, desc
-                }
-              }
-            }
+          if (lhs != "" && desc != "") {
+            printf "%s: %s\n", lhs, desc
           }
         }
-      ' "$BIND_NIX"
+      ' "$BIND_LUA"
     )
   else
-    # Fallback: Show error message
-    display_keybinds="Error: Keybinds file not found at $BIND_NIX"
+    display_keybinds="Error: Keybinds file not found at $BIND_LUA"
   fi
 
-  # use rofi to display the keybinds with the modified content
-  echo "$display_keybinds" | rofi -dmenu -i -config ~/.config/rofi/config-long.rasi -mesg "$msg"
-
+  printf '%s\n' "$display_keybinds" | rofi -dmenu -i -config ~/.config/rofi/config-long.rasi -mesg "$msg"
 ''

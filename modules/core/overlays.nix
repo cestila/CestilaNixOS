@@ -3,10 +3,10 @@
     # Provide pkgs.google-antigravity via antigravity-nix overlay
     inputs.antigravity-nix.overlays.default
     (_final: prev: {
-      openpencil = prev.callPackage ./openpencil.nix {};
-      orca-ide = prev.callPackage ./orca-ide.nix {};
-      anydoc = prev.callPackage ./anydoc.nix {};
-      huaweicloud-cli = prev.callPackage ./huaweicloud-cli.nix {};
+      openpencil = prev.callPackage ../../pkgs/openpencil.nix {};
+      orca-ide = prev.callPackage ../../pkgs/orca-ide.nix {};
+      anydoc = prev.callPackage ../../pkgs/anydoc.nix {};
+      huaweicloud-cli = prev.callPackage ../../pkgs/huaweicloud-cli.nix {};
       anydesk = let
         anydeskBase = prev.anydesk.overrideAttrs (old: {
           src = old.src.overrideAttrs (_: {

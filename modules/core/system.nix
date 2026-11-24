@@ -1,11 +1,9 @@
 {
+  config,
   pkgs,
-  host,
-  vars, ...
+  ...
 }: let
-  consoleKeyMap = vars.consoleKeyMap or "es";
-  defaultLocale = vars.defaultLocale or "es_AR.UTF-8";
-  timeZone = vars.timeZone or "America/Argentina/Buenos_Aires";
+  inherit (config.cestila.identity) consoleKeyMap defaultLocale timeZone;
 in {
   nix = {
     settings = {
@@ -15,8 +13,6 @@ in {
         "nix-command"
         "flakes"
       ];
-      substituters = ["https://hyprland.cachix.org"];
-      trusted-public-keys = ["hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="];
     };
   };
   time.timeZone = timeZone;
