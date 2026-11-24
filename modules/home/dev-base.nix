@@ -40,6 +40,12 @@ in {
       mycli
       harlequin
 
+      # Security & Vulnerability Scanning
+      trivy
+      semgrep
+      gitleaks
+      snyk
+
       # Essential productivity CLI tools
       jq
       yq-go
@@ -50,7 +56,6 @@ in {
       eza
       tokei
       tree-sitter
-      snyk
       anydoc
       direnv
       nix-direnv
