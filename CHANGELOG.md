@@ -9,6 +9,7 @@
 
 - `refactor`: Rebrand all references from ZaneyOS to CestilaNixOS across repository, Nix Flake host configurations, installer scripts, and documentation.
 - `feat`: Introduce `cnixcli` as the primary system management CLI tool and provide backward-compatible `zcli` and `zu` deprecation wrappers.
+- `fix`: Add `freelens-launch` focus-or-launch wrapper and a local Freelens desktop entry (correct `StartupWMClass`, preserved `x-scheme-handler/freelens`) so the launcher raises the running window instead of silently doing nothing.
 
 ---
 

@@ -50,6 +50,7 @@ in {
     ./cli/devops-tui.nix
     ./cli/devops-gui.nix
     ./conduit.nix
+    ./freelens.nix
     ./herdr.nix
 
     # Desktop, Hyprland, and Shells (each gated internally via osConfig.cestila)
