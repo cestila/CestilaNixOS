@@ -10,7 +10,16 @@
         systemdTarget = "graphical-session.target";
         settings = {
           general = {
-            lock_cmd = "pidof hyprlock || hyprlock";
+            # hyprlock is not launched while Dux Shell is running: DMS implements its own lock
+            # screen and reacts to logind's Lock signal. Both clients bind
+            # ext_session_lock_manager_v1, and Hyprland invalidates the loser's Wayland
+            # objects, which killed the DMS UI with "wl_display#1: error 0: invalid object"
+            # (exit 255) on every lock. See odd/tasks/dux-shell-lock-crash.md.
+            # The hyprlock fallback stays for the case where DMS is not running at all: a
+            # session that neither client locks would leave the screen open. The guard asks
+            # systemd instead of matching a process name, because DMS reports comm
+            # `.dms-wrapped` and `pgrep -x dms` never matches.
+            lock_cmd = "systemctl --user is-active --quiet dms.service || { pidof hyprlock || hyprlock; }";
             before_sleep_cmd = "loginctl lock-session";
             after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'";
             ignore_dbus_inhibit = false;
