@@ -17,6 +17,7 @@
       ownsTray = true;
       ownsWallpaper = false;
       ownsClipboard = true;
+      ownsPolkit = true;
       systemdUnit = "dms.service";
       launchCmd = "dms run";
       killPattern = "dms";
@@ -27,6 +28,7 @@
       ownsTray = true;
       ownsWallpaper = true;
       ownsClipboard = false;
+      ownsPolkit = false;
       systemdUnit = "serpantinum.service";
       launchCmd = "serpantinumd start";
       killPattern = "serpantinumd";
@@ -37,6 +39,7 @@
       ownsTray = true;
       ownsWallpaper = false;
       ownsClipboard = false;
+      ownsPolkit = false;
       systemdUnit = "cestila-shell.service";
       launchCmd = "quickshell -p ~/.config/quickshell/cestila-shell/shell.qml";
       killPattern = "quickshell.*cestila-shell";
@@ -47,6 +50,7 @@
       ownsTray = true;
       ownsWallpaper = true;
       ownsClipboard = true;
+      ownsPolkit = false;
       systemdUnit = "noctalia.service";
       launchCmd = "noctalia";
       killPattern = "noctalia";
@@ -57,6 +61,7 @@
       ownsTray = true;
       ownsWallpaper = false;
       ownsClipboard = false;
+      ownsPolkit = false;
       systemdUnit = "ryoku-bar.service";
       launchCmd = "quickshell -p ~/.config/quickshell/ryoku-bar/shell.qml";
       killPattern = "quickshell.*ryoku-bar";
@@ -67,6 +72,7 @@
       ownsTray = false;
       ownsWallpaper = false;
       ownsClipboard = false;
+      ownsPolkit = false;
       systemdUnit = null;
       launchCmd = "waybar";
       killPattern = "waybar";

@@ -11,6 +11,8 @@
 - `feat`: Introduce `cnixcli` as the primary system management CLI tool and provide backward-compatible `zcli` and `zu` deprecation wrappers.
 - `fix`: Add `freelens-launch` focus-or-launch wrapper and a local Freelens desktop entry (correct `StartupWMClass`, preserved `x-scheme-handler/freelens`) so the launcher raises the running window instead of silently doing nothing.
 - `fix`: Stop hypridle from launching `hyprlock` while Dux Shell runs. Both claimed `ext_session_lock_manager_v1` on every lock and Hyprland killed the DMS UI (`wl_display#1: error 0: invalid object`, exit 255); hyprlock stays as a fallback only when `dms.service` is inactive.
+- `fix`: Trim the `hyprlock` config to options 0.9.7 still accepts (`hide_cursor`), moving the grace period to the `--grace 10` CLI flag, and add `~/.face` for the Dux Shell avatar.
+- `fix`: Add an `ownsPolkit` shell capability so `hyprpolkitagent` is not started next to a shell that registers its own polkit agent (`An authentication agent already exists for the given subject`).
 
 ---
 

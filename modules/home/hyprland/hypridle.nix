@@ -19,7 +19,7 @@
             # session that neither client locks would leave the screen open. The guard asks
             # systemd instead of matching a process name, because DMS reports comm
             # `.dms-wrapped` and `pgrep -x dms` never matches.
-            lock_cmd = "systemctl --user is-active --quiet dms.service || { pidof hyprlock || hyprlock; }";
+            lock_cmd = "systemctl --user is-active --quiet dms.service || { pidof hyprlock || hyprlock --grace 10; }";
             before_sleep_cmd = "loginctl lock-session";
             after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'";
             ignore_dbus_inhibit = false;

@@ -12,8 +12,14 @@
   coreExec = [
     "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE"
     "systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE"
-    "systemctl --user start hyprpolkitagent"
     "systemctl --user start hyprland-session.target"
+  ];
+
+  # A shell that registers its own polkit authentication agent must not have
+  # hyprpolkitagent started as well: the second registration fails with
+  # "An authentication agent already exists for the given subject".
+  polkitExec = lib.optionals (!primaryCaps.ownsPolkit) [
+    "systemctl --user start hyprpolkitagent"
   ];
 
   clipboardExec = lib.optionals (!primaryCaps.ownsClipboard) [
@@ -45,6 +51,7 @@
 
   allExec =
     coreExec
+    ++ polkitExec
     ++ clipboardExec
     ++ notificationsExec
     ++ trayExec

@@ -10,10 +10,10 @@
     enable = true;
     settings = {
       general = {
-        disable_loading_bar = true;
-        grace = 10;
+        # hyprlock 0.9.7 dropped disable_loading_bar, grace and no_fade_in from [general];
+        # the grace period and the fade-in are CLI flags now (see the lock_cmd fallback
+        # in hypridle.nix) and the loading bar no longer exists.
         hide_cursor = true;
-        no_fade_in = false;
       };
       background = [
         {

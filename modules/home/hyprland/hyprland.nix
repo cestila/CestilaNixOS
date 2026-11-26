@@ -112,6 +112,7 @@ in {
       recursive = true;
     };
     ".face.icon".source = ./face.jpg;
+    ".face".source = ./face.jpg;
     ".config/face.jpg".source = ./face.jpg;
   };
 
